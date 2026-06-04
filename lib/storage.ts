@@ -1,0 +1,235 @@
+// Page: Layout-3~6 — localStorage 유틸
+
+import type { ParticipantProfile } from "@/types/application";
+import type { Property } from "@/types/property";
+import type { AppliedBooking, TourSchedule } from "@/types/schedule";
+import type {
+  HostGuideTemplates,
+  HostRegistrationDraft,
+  RegisteredProperty,
+} from "@/types/host-property";
+import type { TourReview } from "@/types/review";
+import { BLANK_PROFILE } from "@/types/application";
+import { DEFAULT_HOST_GUIDE } from "@/lib/host-defaults";
+import { INITIAL_SCHEDULES } from "@/lib/schedule-sample";
+import { STORAGE_KEYS } from "@/lib/constants";
+
+function isBrowser() {
+  return typeof window !== "undefined";
+}
+
+export function loadProperties(): Property[] {
+  if (!isBrowser()) return [];
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.properties);
+    if (!raw) return [];
+    return JSON.parse(raw) as Property[];
+  } catch {
+    return [];
+  }
+}
+
+export function saveProperties(properties: Property[]) {
+  if (!isBrowser()) return;
+  localStorage.setItem(STORAGE_KEYS.properties, JSON.stringify(properties));
+}
+
+export function loadHostMode(): boolean {
+  if (!isBrowser()) return false;
+  return localStorage.getItem(STORAGE_KEYS.hostMode) === "true";
+}
+
+export function saveHostMode(isHostMode: boolean) {
+  if (!isBrowser()) return;
+  localStorage.setItem(STORAGE_KEYS.hostMode, String(isHostMode));
+}
+
+export function loadProfile(): ParticipantProfile {
+  if (!isBrowser()) return { ...BLANK_PROFILE };
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.profile);
+    if (!raw) return { ...BLANK_PROFILE };
+    return { ...BLANK_PROFILE, ...JSON.parse(raw) } as ParticipantProfile;
+  } catch {
+    return { ...BLANK_PROFILE };
+  }
+}
+
+export function saveProfile(profile: ParticipantProfile) {
+  if (!isBrowser()) return;
+  localStorage.setItem(STORAGE_KEYS.profile, JSON.stringify(profile));
+}
+
+export function loadSchedules(): TourSchedule[] {
+  if (!isBrowser()) return INITIAL_SCHEDULES.map((s) => ({ ...s }));
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.schedules);
+    if (!raw) return INITIAL_SCHEDULES.map((s) => ({ ...s }));
+    return JSON.parse(raw) as TourSchedule[];
+  } catch {
+    return INITIAL_SCHEDULES.map((s) => ({ ...s }));
+  }
+}
+
+export function saveSchedules(schedules: TourSchedule[]) {
+  if (!isBrowser()) return;
+  localStorage.setItem(STORAGE_KEYS.schedules, JSON.stringify(schedules));
+}
+
+export function loadBookings(): AppliedBooking[] {
+  if (!isBrowser()) return [];
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.bookings);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as AppliedBooking[];
+    return parsed.map((b) => ({
+      ...b,
+      propertyId: b.propertyId ?? "",
+      participantName: b.participantName ?? "OOO",
+      participantProfile: b.participantProfile ?? { ...BLANK_PROFILE },
+      status: "applied" as const,
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export function saveBookings(bookings: AppliedBooking[]) {
+  if (!isBrowser()) return;
+  localStorage.setItem(STORAGE_KEYS.bookings, JSON.stringify(bookings));
+}
+
+export function loadSelectedScheduleId(): string | null {
+  if (!isBrowser()) return null;
+  return localStorage.getItem(STORAGE_KEYS.selectedSchedule);
+}
+
+export function saveSelectedScheduleId(scheduleId: string | null) {
+  if (!isBrowser()) return;
+  if (scheduleId) {
+    localStorage.setItem(STORAGE_KEYS.selectedSchedule, scheduleId);
+  } else {
+    localStorage.removeItem(STORAGE_KEYS.selectedSchedule);
+  }
+}
+
+export function loadRegisteredProperties(): RegisteredProperty[] {
+  if (!isBrowser()) return [];
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.registeredProperties);
+    if (!raw) return [];
+    return JSON.parse(raw) as RegisteredProperty[];
+  } catch {
+    return [];
+  }
+}
+
+export function saveRegisteredProperties(properties: RegisteredProperty[]) {
+  if (!isBrowser()) return;
+  localStorage.setItem(
+    STORAGE_KEYS.registeredProperties,
+    JSON.stringify(properties),
+  );
+}
+
+export function loadHostGuideTemplates(): HostGuideTemplates {
+  if (!isBrowser()) return { ...DEFAULT_HOST_GUIDE };
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.hostGuideTemplates);
+    if (!raw) return { ...DEFAULT_HOST_GUIDE };
+    return { ...DEFAULT_HOST_GUIDE, ...JSON.parse(raw) } as HostGuideTemplates;
+  } catch {
+    return { ...DEFAULT_HOST_GUIDE };
+  }
+}
+
+export function saveHostGuideTemplates(templates: HostGuideTemplates) {
+  if (!isBrowser()) return;
+  localStorage.setItem(
+    STORAGE_KEYS.hostGuideTemplates,
+    JSON.stringify(templates),
+  );
+}
+
+export function loadHostRegistrationDraft(): HostRegistrationDraft | null {
+  if (!isBrowser()) return null;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.hostRegistrationDraft);
+    if (!raw) return null;
+    return JSON.parse(raw) as HostRegistrationDraft;
+  } catch {
+    return null;
+  }
+}
+
+export function saveHostRegistrationDraft(draft: HostRegistrationDraft | null) {
+  if (!isBrowser()) return;
+  if (draft) {
+    localStorage.setItem(
+      STORAGE_KEYS.hostRegistrationDraft,
+      JSON.stringify(draft),
+    );
+  } else {
+    localStorage.removeItem(STORAGE_KEYS.hostRegistrationDraft);
+  }
+}
+
+export function loadActivePropertyId(): string | null {
+  if (!isBrowser()) return null;
+  return localStorage.getItem(STORAGE_KEYS.activePropertyId);
+}
+
+export function saveActivePropertyId(propertyId: string | null) {
+  if (!isBrowser()) return;
+  if (propertyId) {
+    localStorage.setItem(STORAGE_KEYS.activePropertyId, propertyId);
+  } else {
+    localStorage.removeItem(STORAGE_KEYS.activePropertyId);
+  }
+}
+
+export function loadReviews(): TourReview[] {
+  if (!isBrowser()) return [];
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.reviews);
+    if (!raw) return [];
+    return JSON.parse(raw) as TourReview[];
+  } catch {
+    return [];
+  }
+}
+
+export function saveReviews(reviews: TourReview[]) {
+  if (!isBrowser()) return;
+  localStorage.setItem(STORAGE_KEYS.reviews, JSON.stringify(reviews));
+}
+
+export function loadBestReviewIds(): string[] {
+  if (!isBrowser()) return [];
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.bestReviewIds);
+    if (!raw) return [];
+    return JSON.parse(raw) as string[];
+  } catch {
+    return [];
+  }
+}
+
+export function saveBestReviewIds(ids: string[]) {
+  if (!isBrowser()) return;
+  localStorage.setItem(STORAGE_KEYS.bestReviewIds, JSON.stringify(ids));
+}
+
+export function loadProfilePhoto(): string | null {
+  if (!isBrowser()) return null;
+  return localStorage.getItem(STORAGE_KEYS.profilePhoto);
+}
+
+export function saveProfilePhoto(url: string | null) {
+  if (!isBrowser()) return;
+  if (url) {
+    localStorage.setItem(STORAGE_KEYS.profilePhoto, url);
+  } else {
+    localStorage.removeItem(STORAGE_KEYS.profilePhoto);
+  }
+}
