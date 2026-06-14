@@ -1,6 +1,6 @@
 "use client";
 
-// Page: Layout-7.1.1 (Host Mode 1.1 - List Adding-Time Set)
+// Page: Layout-7.1.2 (Host Mode — List Adding-Time Set)
 
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -97,9 +97,9 @@ export function HostAddTimePage() {
 
   return (
     <HostFormShell title="임장 시간/장소 설정" closeHref={closeHref}>
-      <p className="mb-4 text-center text-sm font-semibold text-gray-800">
+      <p className="mb-4 text-center text-sm font-semibold text-primary">
         시작 시간{" "}
-        <span className="text-primary">
+        <span className="text-gray-900">
           {formatTime12(startHour, startMinute)}
         </span>
         {" → "}
@@ -181,6 +181,19 @@ export function HostAddTimePage() {
           </motion.ul>
         ) : null}
       </AnimatePresence>
+
+      <button
+        type="button"
+        className="mb-6 flex w-full items-center justify-between rounded-xl border border-primary/40 bg-white px-4 py-3 text-sm font-semibold text-primary"
+      >
+        <span>
+          미팅 장소 :{" "}
+          {registrationDraft.guideDetail.meetingPlace.includes("다온")
+            ? "다온부동산 사무실"
+            : registrationDraft.guideDetail.meetingPlace}
+        </span>
+        <span aria-hidden>&gt;</span>
+      </button>
 
       <button
         type="button"

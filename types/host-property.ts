@@ -1,6 +1,6 @@
-// Page: Layout-7~7.2 — 호스트 매물·일정 데이터 모델
+// Page: Layout-7.1~7.3 — 호스트 매물·일정 데이터 모델
 
-/** Layout-7.1.2에서 입력하는 5가지 상세 안내 */
+/** Layout-7.1.3에서 입력하는 5가지 상세 안내 */
 export interface HostGuideDetail {
   transportationParking: string;
   meetingPlace: string;
@@ -11,7 +11,11 @@ export interface HostGuideDetail {
 
 export type HostGuideField = keyof HostGuideDetail;
 
-export type HostScheduleStatus = "pending" | "confirmed" | "completed";
+export type HostScheduleStatus =
+  | "pending"
+  | "host_confirmed"
+  | "confirmed"
+  | "completed";
 
 export interface HostPropertySchedule {
   id: string;
@@ -41,6 +45,8 @@ export interface RegisteredProperty {
   tourUnit: string;
   isTourUnitPrivate: boolean;
   tourMateLabel: string;
+  /** Layout-7.1.1 Section 5 — 한 줄 소개 */
+  oneLineIntro: string;
   imageUrl: string;
   photoUrl?: string;
   guideDetail: HostGuideDetail;
@@ -48,7 +54,7 @@ export interface RegisteredProperty {
   createdAt: string;
 }
 
-/** 등록 플로우(7.1 → 7.1.1 → 7.1.2) 임시 저장 */
+/** 등록 플로우(7.1.1 → 7.1.2 → 7.1.3) 임시 저장 */
 export interface HostRegistrationDraft {
   photoUrl?: string;
   searchQuery: string;
@@ -63,6 +69,7 @@ export interface HostRegistrationDraft {
   tourUnit: string;
   isTourUnitPrivate: boolean;
   tourMateLabel: string;
+  oneLineIntro: string;
   imageUrl: string;
   pendingSchedules: Omit<
     HostPropertySchedule,

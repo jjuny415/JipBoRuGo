@@ -1,6 +1,6 @@
 "use client";
 
-// Page: Layout-4 (APT Detail)
+// Page: Layout-4 (Guest-Imjang List)
 
 import { AppLink } from "@/components/ui/AppLink";
 import { useSearchParams } from "next/navigation";

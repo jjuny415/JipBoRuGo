@@ -2,6 +2,7 @@
 
 import type { ParticipantProfile } from "@/types/application";
 import type { Property } from "@/types/property";
+import type { AppMode } from "@/types/user";
 import type { AppliedBooking, TourSchedule } from "@/types/schedule";
 import type {
   HostGuideTemplates,
@@ -10,7 +11,7 @@ import type {
 } from "@/types/host-property";
 import type { TourReview } from "@/types/review";
 import { BLANK_PROFILE } from "@/types/application";
-import { DEFAULT_HOST_GUIDE } from "@/lib/host-defaults";
+import { DEFAULT_HOST_GUIDE, DEFAULT_ONE_LINE_INTRO } from "@/lib/host-defaults";
 import { INITIAL_SCHEDULES } from "@/lib/schedule-sample";
 import { STORAGE_KEYS } from "@/lib/constants";
 
@@ -34,14 +35,30 @@ export function saveProperties(properties: Property[]) {
   localStorage.setItem(STORAGE_KEYS.properties, JSON.stringify(properties));
 }
 
+export function loadAppMode(): AppMode {
+  if (!isBrowser()) return "guest";
+  const stored = localStorage.getItem(STORAGE_KEYS.appMode);
+  if (stored === "guest" || stored === "host" || stored === "owner") {
+    return stored;
+  }
+  if (localStorage.getItem(STORAGE_KEYS.hostMode) === "true") {
+    return "host";
+  }
+  return "guest";
+}
+
+export function saveAppMode(mode: AppMode) {
+  if (!isBrowser()) return;
+  localStorage.setItem(STORAGE_KEYS.appMode, mode);
+  localStorage.setItem(STORAGE_KEYS.hostMode, String(mode === "host"));
+}
+
 export function loadHostMode(): boolean {
-  if (!isBrowser()) return false;
-  return localStorage.getItem(STORAGE_KEYS.hostMode) === "true";
+  return loadAppMode() === "host";
 }
 
 export function saveHostMode(isHostMode: boolean) {
-  if (!isBrowser()) return;
-  localStorage.setItem(STORAGE_KEYS.hostMode, String(isHostMode));
+  saveAppMode(isHostMode ? "host" : "guest");
 }
 
 export function loadProfile(): ParticipantProfile {
@@ -82,12 +99,18 @@ export function loadBookings(): AppliedBooking[] {
     const raw = localStorage.getItem(STORAGE_KEYS.bookings);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as AppliedBooking[];
-    return parsed.map((b) => ({
+    return parsed.map((b, index) => ({
       ...b,
       propertyId: b.propertyId ?? "",
       participantName: b.participantName ?? "OOO",
       participantProfile: b.participantProfile ?? { ...BLANK_PROFILE },
       status: "applied" as const,
+      listingType: b.listingType ?? "매매",
+      listingPrice: b.listingPrice ?? "23억",
+      agencyLabel: b.agencyLabel ?? "-",
+      unitSummary: b.unitSummary ?? "-",
+      listingNote: b.listingNote ?? "-",
+      teamId: b.teamId ?? `team-${index % 4}`,
     }));
   } catch {
     return [];
@@ -118,7 +141,11 @@ export function loadRegisteredProperties(): RegisteredProperty[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.registeredProperties);
     if (!raw) return [];
-    return JSON.parse(raw) as RegisteredProperty[];
+    const parsed = JSON.parse(raw) as RegisteredProperty[];
+    return parsed.map((p) => ({
+      ...p,
+      oneLineIntro: p.oneLineIntro ?? DEFAULT_ONE_LINE_INTRO,
+    }));
   } catch {
     return [];
   }
@@ -156,7 +183,11 @@ export function loadHostRegistrationDraft(): HostRegistrationDraft | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.hostRegistrationDraft);
     if (!raw) return null;
-    return JSON.parse(raw) as HostRegistrationDraft;
+    const parsed = JSON.parse(raw) as HostRegistrationDraft;
+    return {
+      ...parsed,
+      oneLineIntro: parsed.oneLineIntro ?? DEFAULT_ONE_LINE_INTRO,
+    };
   } catch {
     return null;
   }
@@ -232,4 +263,32 @@ export function saveProfilePhoto(url: string | null) {
   } else {
     localStorage.removeItem(STORAGE_KEYS.profilePhoto);
   }
+}
+
+export function loadHouseholdSurveyCompleted(): boolean {
+  if (!isBrowser()) return false;
+  return localStorage.getItem(STORAGE_KEYS.householdSurveyCompleted) === "true";
+}
+
+export function saveHouseholdSurveyCompleted(completed: boolean) {
+  if (!isBrowser()) return;
+  localStorage.setItem(
+    STORAGE_KEYS.householdSurveyCompleted,
+    String(completed),
+  );
+}
+
+export function loadApplicationSurveyCompleted(): boolean {
+  if (!isBrowser()) return false;
+  return (
+    localStorage.getItem(STORAGE_KEYS.applicationSurveyCompleted) === "true"
+  );
+}
+
+export function saveApplicationSurveyCompleted(completed: boolean) {
+  if (!isBrowser()) return;
+  localStorage.setItem(
+    STORAGE_KEYS.applicationSurveyCompleted,
+    String(completed),
+  );
 }

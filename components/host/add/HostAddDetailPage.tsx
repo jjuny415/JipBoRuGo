@@ -1,6 +1,6 @@
 "use client";
 
-// Page: Layout-7.1.2 (Host Mode 2 - Schedule Detail-Confirm)
+// Page: Layout-7.1.3 (Host Mode — Schedule Detail-Confirm)
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -64,7 +64,7 @@ export function HostAddDetailPage() {
   return (
     <HostFormShell title="임장 물건 등록" closeHref={ROUTES.hostAdd}>
       <p className="mb-6 text-sm leading-relaxed text-primary">
-        호스트님. {scheduleHint} 임장 일정의 세부 사전 정보들을 입력해주세요!
+        호스트님, {scheduleHint} 임장 일정의 세부 사전 정보들을 입력해주세요!
         임장 게스트들이 사전에 해당 정보를 통해 준비를 할 수 있어요!
       </p>
 

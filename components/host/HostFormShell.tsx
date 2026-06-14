@@ -1,6 +1,6 @@
 "use client";
 
-// Page: Layout-7.1~7.1.2 — 호스트 등록 폼 셸
+// Page: Layout-7.1.1~7.1.3 — 호스트 등록 폼 셸
 
 import { AppLink } from "@/components/ui/AppLink";
 import { ROUTES } from "@/lib/constants";

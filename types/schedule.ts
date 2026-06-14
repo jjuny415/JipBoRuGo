@@ -10,7 +10,16 @@ export interface TourSchedule {
   tourMateLabel: string;
   capacity: number;
   enrolledCount: number;
+  /** Layout-4 Component 2 — 임장 카드 */
+  listingType: string;
+  listingPrice: string;
+  agencyLabel: string;
+  unitSummary: string;
+  listingNote: string;
 }
+
+/** Layout-4.1 일정 대시보드 상태 */
+export type GuestBookingStatus = "pending" | "confirmed" | "completed";
 
 /** 게스트 신청(결제 완료) — 호스트 Layout-7.3에서 프로필 조회 */
 export interface AppliedBooking {
@@ -25,6 +34,13 @@ export interface AppliedBooking {
   participantProfile: ParticipantProfile;
   status: "applied";
   appliedAt: string;
+  /** Layout-7.3 — 팀 단위 색상 그룹 */
+  teamId: string;
+  listingType: string;
+  listingPrice: string;
+  agencyLabel: string;
+  unitSummary: string;
+  listingNote: string;
 }
 
 /** Layout-8 완료 일정 리스트 항목 */

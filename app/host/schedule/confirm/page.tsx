@@ -1,4 +1,4 @@
-// Page: Layout-7.3 (Host Mode 2 - Schedule Detail-Confirm)
+// Page: Layout-7.3 (Host Mode — Schedule Confirm)
 
 import { Suspense } from "react";
 import { HostScheduleConfirmPage } from "@/components/host/HostScheduleConfirmPage";

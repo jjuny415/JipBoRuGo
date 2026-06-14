@@ -1,4 +1,4 @@
-// Page: Layout-7.1.2 (Host Mode 2 - Schedule Detail-Confirm)
+// Page: Layout-7.1.3 (Host Mode — Guide Detail)
 
 import { HostAddDetailPage } from "@/components/host/add/HostAddDetailPage";
 

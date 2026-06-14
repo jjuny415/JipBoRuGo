@@ -1,7 +1,8 @@
 "use client";
 
-// Page: Layout-7.1 (Host Mode 1.1 - List Adding)
+// Page: Layout-7.1.1 (Host Mode — List Adding)
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useApplication } from "@/components/providers/ApplicationProvider";
 import { HostFormShell } from "@/components/host/HostFormShell";
@@ -17,7 +18,7 @@ export function HostAddPage() {
     resetRegistrationDraft,
   } = useApplication();
 
-  // 새 등록 플로우 진입 시 draft 초기화는 HostMainList + 버튼에서 처리
+  const [editingIntro, setEditingIntro] = useState(false);
 
   const hasSearchResult = Boolean(registrationDraft.name);
   const timeCount = registrationDraft.pendingSchedules.length;
@@ -81,16 +82,19 @@ export function HostAddPage() {
 
       {/* Section 3: Search Result */}
       {hasSearchResult ? (
-        <section className="mb-4 rounded-xl bg-primary p-4 text-white" data-section="3">
+        <section
+          className="mb-4 rounded-xl bg-primary p-4 text-white"
+          data-section="3"
+        >
           <p className="text-lg font-extrabold">{registrationDraft.name}</p>
           <p className="mt-2 text-sm">
-            세대수 : {registrationDraft.totalHouseholds.toLocaleString("ko-KR")}
-            세대
+            세대수 :{" "}
+            {registrationDraft.totalHouseholds.toLocaleString("ko-KR")}세대
           </p>
           <p className="text-sm">주소 : {registrationDraft.address}</p>
           <p className="text-sm">
-            준공년월 : {registrationDraft.constructionYearMonth.replace("-", "년 ")}
-            월
+            준공년월 :{" "}
+            {registrationDraft.constructionYearMonth.replace("-", "년 ")}월
           </p>
         </section>
       ) : null}
@@ -133,8 +137,38 @@ export function HostAddPage() {
         </p>
       </section>
 
-      {/* Section 5: Time Set */}
-      <section className="mb-6" data-section="5">
+      {/* Section 5: Tag */}
+      <section className="mb-4 rounded-xl bg-primary p-4 text-white" data-section="5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-sm font-semibold">한 줄 소개</span>
+          {editingIntro ? (
+            <input
+              type="text"
+              value={registrationDraft.oneLineIntro}
+              onChange={(e) =>
+                updateRegistrationDraft({ oneLineIntro: e.target.value })
+              }
+              onBlur={() => setEditingIntro(false)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") setEditingIntro(false);
+              }}
+              autoFocus
+              className="min-w-0 flex-1 rounded bg-white/20 px-2 py-1 text-right text-sm outline-none"
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={() => setEditingIntro(true)}
+              className="text-sm font-semibold"
+            >
+              {registrationDraft.oneLineIntro} &gt;
+            </button>
+          )}
+        </div>
+      </section>
+
+      {/* Section 6: Time Set */}
+      <section className="mb-6" data-section="6">
         <AppLink
           href={ROUTES.hostAddTime}
           className="block rounded-xl bg-primary p-4 text-center text-sm font-bold text-white transition-opacity hover:opacity-90"

@@ -1,6 +1,6 @@
 "use client";
 
-// Page: Layout-3~7 — 게스트/호스트 모드 전환
+// Page: Layout-3~9 — 게스트/호스트/오너 모드 전환
 
 import { useCallback } from "react";
 import { usePathname, useRouter } from "next/navigation";
@@ -11,11 +11,12 @@ import {
   MODE_LEAVE_CONFIRM_MESSAGE,
   shouldConfirmLeaveInputFlow,
 } from "@/lib/mode-navigation";
+import type { AppMode } from "@/types/user";
 
 export function useModeSwitch() {
   const router = useRouter();
   const pathname = usePathname();
-  const { isHostMode, setHostMode } = useApp();
+  const { appMode, isHostMode, setAppMode } = useApp();
   const { profile, registrationDraft, selectedScheduleId } = useApplication();
 
   const confirmLeaveIfNeeded = useCallback(() => {
@@ -40,24 +41,31 @@ export function useModeSwitch() {
     router.push(ROUTES.home);
   }, [confirmLeaveIfNeeded, router]);
 
-  const switchMode = useCallback(
-    (nextHostMode: boolean) => {
-      if (nextHostMode === isHostMode) return;
-
+  const switchAppMode = useCallback(
+    (nextMode: AppMode) => {
+      if (nextMode === appMode) return;
       if (!confirmLeaveIfNeeded()) return;
-
-      setHostMode(nextHostMode);
+      setAppMode(nextMode);
       router.push(ROUTES.home);
     },
-    [isHostMode, confirmLeaveIfNeeded, setHostMode, router],
+    [appMode, confirmLeaveIfNeeded, setAppMode, router],
+  );
+
+  const switchMode = useCallback(
+    (nextHostMode: boolean) => {
+      switchAppMode(nextHostMode ? "host" : "guest");
+    },
+    [switchAppMode],
   );
 
   const toggleMode = useCallback(() => {
-    switchMode(!isHostMode);
-  }, [isHostMode, switchMode]);
+    switchAppMode(isHostMode ? "guest" : "host");
+  }, [isHostMode, switchAppMode]);
 
   return {
+    appMode,
     isHostMode,
+    switchAppMode,
     switchMode,
     toggleMode,
     goHome,

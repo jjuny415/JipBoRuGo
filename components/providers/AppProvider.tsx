@@ -1,6 +1,6 @@
 "use client";
 
-// Page: Layout-3 (메인 페이지) — AppContext
+// Page: Layout-3~9 — AppContext (게스트·호스트·오너 3모드)
 
 import {
   createContext,
@@ -13,23 +13,27 @@ import {
 import { DEFAULT_PARTICIPANT_NAME } from "@/lib/constants";
 import { SAMPLE_MAPO_PROPERTY } from "@/lib/sample-data";
 import {
-  loadHostMode,
+  loadAppMode,
   loadProfilePhoto,
   loadProperties,
-  saveHostMode,
+  saveAppMode,
   saveProfilePhoto,
   saveProperties,
 } from "@/lib/storage";
 import type { Property } from "@/types/property";
-import type { UserRole } from "@/types/user";
+import type { AppMode, UserRole } from "@/types/user";
 
 interface AppContextValue {
   displayName: string;
   profilePhotoUrl: string | null;
+  appMode: AppMode;
   isHostMode: boolean;
+  isOwnerMode: boolean;
+  isGuestMode: boolean;
   role: UserRole;
   properties: Property[];
   isHydrated: boolean;
+  setAppMode: (mode: AppMode) => void;
   setHostMode: (value: boolean) => void;
   setProfilePhotoUrl: (url: string | null) => void;
   addSampleProperty: () => void;
@@ -39,7 +43,7 @@ interface AppContextValue {
 const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [isHostMode, setIsHostMode] = useState(false);
+  const [appMode, setAppModeState] = useState<AppMode>("guest");
   const [properties, setProperties] = useState<Property[]>([]);
   const [profilePhotoUrl, setProfilePhotoUrlState] = useState<string | null>(
     null,
@@ -47,16 +51,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [isHydrated, setIsHydrated] = useState(false);
 
   useEffect(() => {
-    setIsHostMode(loadHostMode());
+    setAppModeState(loadAppMode());
     setProperties(loadProperties());
     setProfilePhotoUrlState(loadProfilePhoto());
     setIsHydrated(true);
   }, []);
 
-  const setHostMode = useCallback((value: boolean) => {
-    setIsHostMode(value);
-    saveHostMode(value);
+  const setAppMode = useCallback((mode: AppMode) => {
+    setAppModeState(mode);
+    saveAppMode(mode);
   }, []);
+
+  const setHostMode = useCallback(
+    (value: boolean) => {
+      setAppMode(value ? "host" : "guest");
+    },
+    [setAppMode],
+  );
 
   const addSampleProperty = useCallback(() => {
     setProperties((prev) => {
@@ -80,16 +91,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     saveProfilePhoto(url);
   }, []);
 
-  const role: UserRole = isHostMode ? "host" : "participant";
+  const isHostMode = appMode === "host";
+  const isOwnerMode = appMode === "owner";
+  const isGuestMode = appMode === "guest";
+
+  const role: UserRole =
+    appMode === "host" ? "host" : appMode === "owner" ? "owner" : "participant";
 
   const value = useMemo(
     () => ({
       displayName: DEFAULT_PARTICIPANT_NAME,
       profilePhotoUrl,
+      appMode,
       isHostMode,
+      isOwnerMode,
+      isGuestMode,
       role,
       properties,
       isHydrated,
+      setAppMode,
       setHostMode,
       setProfilePhotoUrl,
       addSampleProperty,
@@ -97,10 +117,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       profilePhotoUrl,
+      appMode,
       isHostMode,
+      isOwnerMode,
+      isGuestMode,
       role,
       properties,
       isHydrated,
+      setAppMode,
       setHostMode,
       setProfilePhotoUrl,
       addSampleProperty,

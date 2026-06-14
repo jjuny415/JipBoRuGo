@@ -1,8 +1,8 @@
-// Page: Layout-7~7.2 — 호스트 유틸
+// Page: Layout-7.1~7.3 — 호스트 유틸
 
 import type { RegisteredProperty } from "@/types/host-property";
 import type { CompletedHostSchedule, TourSchedule } from "@/types/schedule";
-import { SCHEDULE_CAPACITY } from "@/lib/constants";
+import { DEFAULT_ONE_LINE_INTRO } from "@/lib/host-defaults";
 
 export function toMinutes(hour: number, minute: number) {
   return hour * 60 + minute;
@@ -46,22 +46,47 @@ export function registeredToGuestSchedules(
   return targets.flatMap((property) =>
     property.schedules
       .filter((s) => s.status === "pending")
-      .map((s) => ({
-        id: s.id,
-        apartmentId: property.id,
-        dateLabel: s.dateLabel,
-        timeRange: s.timeRange,
-        tourMateLabel: property.tourMateLabel,
-        capacity: s.capacity,
-        enrolledCount: s.enrolledCount,
-      })),
+      .map((s) => {
+        const listing = buildListingMeta(property);
+        return {
+          id: s.id,
+          apartmentId: property.id,
+          dateLabel: s.dateLabel,
+          timeRange: s.timeRange,
+          tourMateLabel: property.tourMateLabel,
+          capacity: s.capacity,
+          enrolledCount: s.enrolledCount,
+          ...listing,
+        };
+      }),
   );
 }
 
 export function getGuestVisibleProperties(properties: RegisteredProperty[]) {
-  return properties.filter((p) =>
-    p.schedules.some((s) => s.status === "pending"),
-  );
+  return properties;
+}
+
+export function countPendingSchedules(property: RegisteredProperty) {
+  return property.schedules.filter((s) => s.status === "pending").length;
+}
+
+export function buildListingMeta(property: RegisteredProperty) {
+  const agencyMatch = property.tourMateLabel.match(/[^\s/]+부동산/);
+  const agencyLabel =
+    agencyMatch?.[0] ??
+    property.tourMateLabel.split("/")[0]?.trim() ??
+    "임장메이트";
+  const unitSummary = property.isTourUnitPrivate
+    ? "비공개"
+    : property.tourUnit || "302동 14층/20층";
+
+  return {
+    listingType: "매매",
+    listingPrice: "23억",
+    agencyLabel,
+    unitSummary,
+    listingNote: property.oneLineIntro || DEFAULT_ONE_LINE_INTRO,
+  };
 }
 
 export function getCompletedHostSchedules(

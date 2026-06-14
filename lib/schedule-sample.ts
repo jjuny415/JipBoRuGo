@@ -13,6 +13,11 @@ export const INITIAL_SCHEDULES: TourSchedule[] = [
     tourMateLabel: "공인중개사 다온 실거주자",
     capacity: SCHEDULE_CAPACITY,
     enrolledCount: 0,
+    listingType: "매매",
+    listingPrice: "23억",
+    agencyLabel: "다온부동산",
+    unitSummary: "302동 14층/20층",
+    listingNote: "깔끔한 집, 급매, 단지소개",
   },
   {
     id: "schedule-20260530-1230",
@@ -22,5 +27,10 @@ export const INITIAL_SCHEDULES: TourSchedule[] = [
     tourMateLabel: "공인중개사 다온 실거주자",
     capacity: SCHEDULE_CAPACITY,
     enrolledCount: 0,
+    listingType: "매매",
+    listingPrice: "23억",
+    agencyLabel: "다온부동산",
+    unitSummary: "302동 14층/20층",
+    listingNote: "깔끔한 집, 급매, 단지소개",
   },
 ];

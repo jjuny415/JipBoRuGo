@@ -1,4 +1,4 @@
-// Page: Layout-4 (APT Detail)
+// Page: Layout-4 (Guest-Imjang List) — 단지 히어로
 
 import Image from "next/image";
 import type { RegisteredProperty } from "@/types/host-property";

@@ -1,10 +1,11 @@
 "use client";
 
-// Page: Layout-7.2 (Host Mode 2 - Schedule Detail)
+// Page: Layout-7.2 (Host Mode — Schedule Detail)
 
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { AppShell } from "@/components/layout/AppShell";
+import { HostImjangScheduleCard } from "@/components/host/HostImjangScheduleCard";
 import { useApplication } from "@/components/providers/ApplicationProvider";
 import {
   formatConstructionInfo,
@@ -21,8 +22,8 @@ export function HostScheduleDetailPage() {
   const { getPropertyById, isHydrated } = useApplication();
 
   const property = propertyId ? getPropertyById(propertyId) : undefined;
-  const activeSchedules =
-    property?.schedules.filter((s) => s.status !== "completed") ?? [];
+  const availableSchedules =
+    property?.schedules.filter((s) => s.status === "pending") ?? [];
 
   if (!isHydrated) {
     return (
@@ -48,10 +49,8 @@ export function HostScheduleDetailPage() {
     );
   }
 
-  const scheduleCount = activeSchedules.length;
-  const tourUnitDisplay = property.isTourUnitPrivate
-    ? "비공개"
-    : property.tourUnit;
+  const scheduleCount = availableSchedules.length;
+  const addressLabel = property.address?.trim() || "[ 주소지 ]";
 
   const confirmHref = (scheduleId: string) =>
     toPath(ROUTES.hostScheduleConfirm, {
@@ -75,7 +74,7 @@ export function HostScheduleDetailPage() {
           <h2 className="text-xl font-extrabold text-gray-900">
             {property.name}
           </h2>
-          <p className="mt-1 text-sm text-gray-600">{property.address}</p>
+          <p className="mt-1 text-sm text-gray-600">{addressLabel}</p>
           <p className="text-sm text-gray-700">
             {formatConstructionInfo(property)}
           </p>
@@ -85,7 +84,7 @@ export function HostScheduleDetailPage() {
         <section>
           <div className="mb-3 flex items-center justify-between">
             <h3 className="text-base font-extrabold text-primary">
-              신청된 임장 일정 {scheduleCount}건
+              신청가능한 임장 일정 {scheduleCount}건
             </h3>
             <AppLink
               href={toPath(ROUTES.hostAddTime, { propertyId: property.id })}
@@ -98,68 +97,20 @@ export function HostScheduleDetailPage() {
 
           {scheduleCount === 0 ? (
             <p className="rounded-xl border border-dashed border-sky-200 py-8 text-center text-sm text-gray-500">
-              진행 중인 일정이 없습니다. 완료된 일정은 마이페이지에서
-              확인하세요.
+              신청 가능한 임장 일정이 없습니다.
+              <br />
+              + 버튼으로 일정을 추가해 주세요.
             </p>
           ) : (
-            <div className="overflow-hidden rounded-xl border border-primary/40">
-              <div className="grid grid-cols-[1.1fr_0.9fr_0.7fr_auto] gap-1 border-b border-primary/30 bg-sky-50/80 px-2 py-2 text-[10px] font-bold text-primary">
-                <span>시간</span>
-                <span>임장물건</span>
-                <span>임장손님</span>
-                <span className="text-center">상세보기/신청</span>
-              </div>
-              <ul className="divide-y divide-primary/20">
-                {activeSchedules.map((schedule) => {
-                  const isConfirmed = schedule.status === "confirmed";
-                  const isFull =
-                    schedule.enrolledCount >= schedule.capacity;
-
-                  return (
-                    <li
-                      key={schedule.id}
-                      className="grid grid-cols-[1.1fr_0.9fr_0.7fr_auto] items-stretch gap-1 p-2 text-[10px]"
-                    >
-                      <div className="rounded border border-gray-200 px-2 py-2 leading-snug text-gray-800">
-                        <p className="font-semibold">{schedule.dateLabel}</p>
-                        <p>{schedule.timeRange}</p>
-                      </div>
-                      <div className="flex items-center rounded border border-gray-200 px-2 py-2 text-center font-medium text-gray-800">
-                        {tourUnitDisplay}
-                      </div>
-                      <div className="flex items-center justify-center font-bold text-gray-800">
-                        {schedule.enrolledCount}/{schedule.capacity}명
-                      </div>
-                      <div className="flex items-center justify-center">
-                        {isConfirmed ? (
-                          <AppLink
-                            href={confirmHref(schedule.id)}
-                            className="flex min-h-[52px] min-w-[72px] flex-col items-center justify-center rounded-lg bg-gray-400 px-2 py-2 text-center text-[10px] font-bold leading-tight text-white active:scale-[0.98]"
-                          >
-                            확정된 일정
-                          </AppLink>
-                        ) : isFull ? (
-                          <AppLink
-                            href={confirmHref(schedule.id)}
-                            className="flex min-h-[52px] min-w-[72px] flex-col items-center justify-center rounded-lg bg-primary px-2 py-2 text-center text-[10px] font-bold leading-tight text-white active:scale-[0.98]"
-                          >
-                            {schedule.capacity}/{schedule.capacity}명
-                            <br />
-                            일정 확정
-                          </AppLink>
-                        ) : (
-                          <AppLink
-                            href={confirmHref(schedule.id)}
-                            className="flex min-h-[52px] min-w-[72px] items-center justify-center rounded-lg bg-primary px-2 py-2 text-center text-[10px] font-bold text-white active:scale-[0.98]"
-                          >
-                            일정 확정
-                          </AppLink>
-                        )}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
+            <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+              {availableSchedules.map((schedule) => (
+                <HostImjangScheduleCard
+                  key={schedule.id}
+                  property={property}
+                  schedule={schedule}
+                  confirmHref={confirmHref(schedule.id)}
+                />
+              ))}
             </div>
           )}
         </section>

@@ -1,4 +1,4 @@
-// Page: Layout-7.1.1 (Host Mode 1.1 - List Adding-Time Set)
+// Page: Layout-7.1.2 (Host Mode — List Adding-Time Set)
 
 import { Suspense } from "react";
 import { HostAddTimePage } from "@/components/host/add/HostAddTimePage";

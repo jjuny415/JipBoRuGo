@@ -1,149 +1,90 @@
-// Page: Layout-3 (메인 페이지) / Layout-4 연동
+"use client";
 
-
+// Page: Layout-3.2 (Component 1 — 단지 카드) / Layout-3.3 트리거
 
 import Image from "next/image";
-
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { HouseholdSurveyModal } from "@/components/main/HouseholdSurveyModal";
+import { useApplication } from "@/components/providers/ApplicationProvider";
+import {
+  formatConstructionInfo,
+  formatRatio,
+} from "@/lib/apartment-sample";
 import { ROUTES } from "@/lib/constants";
-
+import { countPendingSchedules } from "@/lib/host-utils";
 import { toPath } from "@/lib/paths";
-
-import { AppLink } from "@/components/ui/AppLink";
-
 import type { RegisteredProperty } from "@/types/host-property";
 
-
-
 interface PropertyCardProps {
-
   property: RegisteredProperty;
-
 }
-
-
 
 export function PropertyCard({ property }: PropertyCardProps) {
+  const router = useRouter();
+  const { householdSurveyCompleted, completeHouseholdSurvey } =
+    useApplication();
+  const [surveyOpen, setSurveyOpen] = useState(false);
 
-  const hasOpenSchedule = property.schedules.some(
+  const scheduleCount = countPendingSchedules(property);
+  const addressLabel = property.address?.trim() || "[ 주소지 ]";
 
-    (s) => s.status !== "confirmed" && s.enrolledCount < s.capacity,
+  const goToDetail = () => {
+    router.push(toPath(ROUTES.detail, { id: property.id }));
+  };
 
-  );
+  const handleCardClick = () => {
+    if (!householdSurveyCompleted) {
+      setSurveyOpen(true);
+      return;
+    }
+    goToDetail();
+  };
 
-
+  const handleSurveySelect = (composition: string) => {
+    completeHouseholdSurvey(composition);
+    setSurveyOpen(false);
+    goToDetail();
+  };
 
   return (
-
-    <article className="overflow-hidden rounded-xl border-2 border-primary/80 bg-white shadow-sm">
-
-      <AppLink
-
-        href={toPath(ROUTES.detail, { id: property.id })}
-
-        className="flex gap-3 p-3"
-
-      >
-
-        <div className="min-w-0 flex-1 space-y-2">
-
-          <div className="flex flex-wrap items-center gap-2">
-
+    <>
+      <article className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <button
+          type="button"
+          onClick={handleCardClick}
+          className="flex w-full gap-3 p-3 text-left active:bg-gray-50"
+        >
+          <div className="min-w-0 flex-1 space-y-1">
             <h3 className="text-base font-extrabold text-gray-900">
-
               {property.name}
-
             </h3>
-
-            {hasOpenSchedule ? (
-
-              <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-700">
-
-                참여자 모집 중
-
-              </span>
-
-            ) : null}
-
+            <p className="text-xs text-gray-500">{addressLabel}</p>
+            <p className="text-xs text-gray-700">
+              {formatConstructionInfo(property)}
+            </p>
+            <p className="text-xs text-gray-600">{formatRatio(property)}</p>
+            <p className="pt-1 text-xs font-bold text-primary">
+              임장 일정 {scheduleCount}건
+            </p>
           </div>
+          <div className="relative h-28 w-24 shrink-0 overflow-hidden rounded-lg bg-sky-50">
+            <Image
+              src={property.imageUrl}
+              alt={`${property.name} 단지 이미지`}
+              fill
+              className="object-cover"
+              sizes="96px"
+            />
+          </div>
+        </button>
+      </article>
 
-          <dl className="space-y-1 text-xs text-gray-700">
-
-            <div className="flex gap-2">
-
-              <dt className="shrink-0 font-semibold text-gray-500">세대수</dt>
-
-              <dd>{property.totalHouseholds.toLocaleString("ko-KR")}세대</dd>
-
-            </div>
-
-            <div className="flex gap-2">
-
-              <dt className="shrink-0 font-semibold text-gray-500">준공년월</dt>
-
-              <dd>
-
-                {property.constructionYearMonth.replace("-", "년 ")}월
-
-              </dd>
-
-            </div>
-
-            {!property.isTourUnitPrivate ? (
-
-              <div className="flex gap-2">
-
-                <dt className="shrink-0 font-semibold text-gray-500">
-
-                  임장물건
-
-                </dt>
-
-                <dd>{property.tourUnit}</dd>
-
-              </div>
-
-            ) : null}
-
-            <div className="flex gap-2">
-
-              <dt className="shrink-0 font-semibold text-gray-500">
-
-                임장메이트
-
-              </dt>
-
-              <dd>{property.tourMateLabel}</dd>
-
-            </div>
-
-          </dl>
-
-        </div>
-
-        <div className="relative h-28 w-24 shrink-0 overflow-hidden rounded-lg bg-sky-50">
-
-          <Image
-
-            src={property.imageUrl}
-
-            alt={`${property.name} 단지 이미지`}
-
-            fill
-
-            className="object-cover"
-
-            sizes="96px"
-
-          />
-
-        </div>
-
-      </AppLink>
-
-    </article>
-
+      <HouseholdSurveyModal
+        open={surveyOpen}
+        onClose={() => setSurveyOpen(false)}
+        onSelect={handleSurveySelect}
+      />
+    </>
   );
-
 }
-
-

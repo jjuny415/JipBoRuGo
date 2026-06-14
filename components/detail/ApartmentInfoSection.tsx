@@ -1,4 +1,4 @@
-// Page: Layout-4 (APT Detail)
+// Page: Layout-4 (Guest-Imjang List) — 단지 정보
 
 import {
   formatConstructionInfo,

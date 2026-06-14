@@ -1,15 +1,16 @@
 "use client";
 
-// Page: Layout-3 / Layout-7 — 매물 리스트
+// Page: Layout-3.1 / Layout-3.2 / Layout-9 — 모드별 메인 리스트
 
 import { useApp } from "@/components/providers/AppProvider";
 import { useApplication } from "@/components/providers/ApplicationProvider";
 import { PropertyCard } from "@/components/main/PropertyCard";
 import { HostMainList } from "@/components/host/HostMainList";
+import { OwnerMainList } from "@/components/owner/OwnerMainList";
 import { getGuestVisibleProperties } from "@/lib/host-utils";
 
 export function PropertyList() {
-  const { isHostMode, isHydrated: appHydrated } = useApp();
+  const { appMode, isHydrated: appHydrated } = useApp();
   const { registeredProperties, isHydrated: appContextHydrated } =
     useApplication();
 
@@ -19,18 +20,25 @@ export function PropertyList() {
     return <div className="flex-1" aria-hidden />;
   }
 
-  if (isHostMode) {
+  if (appMode === "host") {
     return <HostMainList />;
+  }
+
+  if (appMode === "owner") {
+    return <OwnerMainList />;
   }
 
   const guestProperties = getGuestVisibleProperties(registeredProperties);
 
   if (guestProperties.length === 0) {
-    return <div className="flex-1" />;
+    return <div className="flex-1" aria-label="Layout-3.1 빈 리스트" />;
   }
 
   return (
-    <ul className="flex flex-1 flex-col gap-3 pb-2">
+    <ul
+      className="flex flex-1 flex-col gap-3 pb-2"
+      aria-label="Layout-3.2 단지 카드 목록"
+    >
       {guestProperties.map((property) => (
         <li key={property.id}>
           <PropertyCard property={property} />

@@ -18,22 +18,27 @@ import {
   getCompletedHostSchedules,
 } from "@/lib/host-utils";
 import { MAX_BEST_REVIEWS } from "@/lib/review-presets";
+import { pickTeamId } from "@/lib/team-colors";
 import { buildReviewSummary, sortReviewsForDisplay } from "@/lib/review-utils";
 import {
   loadActivePropertyId,
+  loadApplicationSurveyCompleted,
   loadBestReviewIds,
   loadBookings,
   loadHostGuideTemplates,
   loadHostRegistrationDraft,
+  loadHouseholdSurveyCompleted,
   loadProfile,
   loadRegisteredProperties,
   loadReviews,
   loadSelectedScheduleId,
   saveActivePropertyId,
+  saveApplicationSurveyCompleted,
   saveBestReviewIds,
   saveBookings,
   saveHostGuideTemplates,
   saveHostRegistrationDraft,
+  saveHouseholdSurveyCompleted,
   saveProfile,
   saveRegisteredProperties,
   saveReviews,
@@ -63,8 +68,11 @@ interface ApplicationContextValue {
   selectedPropertyId: string | null;
   activePropertyId: string | null;
   isHydrated: boolean;
+  householdSurveyCompleted: boolean;
+  applicationSurveyCompleted: boolean;
   guestSchedules: TourSchedule[];
   setProfileField: (field: ProfileField, value: string) => void;
+  completeHouseholdSurvey: (composition: string) => void;
   selectSchedule: (scheduleId: string, propertyId?: string) => void;
   clearSelectedSchedule: () => void;
   isSurveyComplete: boolean;
@@ -87,6 +95,7 @@ interface ApplicationContextValue {
     propertyId?: string;
   };
   confirmHostSchedule: (propertyId: string, scheduleId: string) => void;
+  approveOwnerSchedule: (propertyId: string, scheduleId: string) => void;
   completeHostSchedule: (propertyId: string, scheduleId: string) => void;
   getBookingsForSchedule: (scheduleId: string) => AppliedBooking[];
   getCompletedSchedules: () => CompletedHostSchedule[];
@@ -148,6 +157,9 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
   );
   const [reviews, setReviews] = useState<TourReview[]>([]);
   const [bestReviewIds, setBestReviewIds] = useState<string[]>([]);
+  const [householdSurveyCompleted, setHouseholdSurveyCompleted] = useState(false);
+  const [applicationSurveyCompleted, setApplicationSurveyCompleted] =
+    useState(false);
   const [isHydrated, setIsHydrated] = useState(false);
 
   useEffect(() => {
@@ -168,6 +180,8 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
     setActivePropertyIdState(loadActivePropertyId());
     setReviews(loadReviews());
     setBestReviewIds(loadBestReviewIds());
+    setHouseholdSurveyCompleted(loadHouseholdSurveyCompleted());
+    setApplicationSurveyCompleted(loadApplicationSurveyCompleted());
     setIsHydrated(true);
   }, []);
 
@@ -204,6 +218,16 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
       saveProfile(next);
       return next;
     });
+  }, []);
+
+  const completeHouseholdSurvey = useCallback((composition: string) => {
+    setProfile((prev) => {
+      const next = { ...prev, householdComposition: composition };
+      saveProfile(next);
+      return next;
+    });
+    setHouseholdSurveyCompleted(true);
+    saveHouseholdSurveyCompleted(true);
   }, []);
 
   const selectSchedule = useCallback(
@@ -370,6 +394,9 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
         p.id === propertyId
           ? {
               ...p,
+              tourUnit: registrationDraft.tourUnit,
+              isTourUnitPrivate: registrationDraft.isTourUnitPrivate,
+              oneLineIntro: registrationDraft.oneLineIntro,
               guideDetail: { ...registrationDraft.guideDetail },
               schedules: [...p.schedules, ...schedules],
             }
@@ -395,6 +422,7 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
       tourUnit: registrationDraft.tourUnit,
       isTourUnitPrivate: registrationDraft.isTourUnitPrivate,
       tourMateLabel: registrationDraft.tourMateLabel,
+      oneLineIntro: registrationDraft.oneLineIntro,
       imageUrl: registrationDraft.imageUrl,
       photoUrl: registrationDraft.photoUrl,
       guideDetail: { ...registrationDraft.guideDetail },
@@ -421,7 +449,26 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
           ? {
               ...p,
               schedules: p.schedules.map((s) =>
-                s.id === scheduleId ? { ...s, status: "confirmed" as const } : s,
+                s.id === scheduleId ? { ...s, status: "host_confirmed" as const } : s,
+              ),
+            }
+          : p,
+      );
+      persistProperties(next);
+    },
+    [registeredProperties, persistProperties],
+  );
+
+  const approveOwnerSchedule = useCallback(
+    (propertyId: string, scheduleId: string) => {
+      const next = registeredProperties.map((p) =>
+        p.id === propertyId
+          ? {
+              ...p,
+              schedules: p.schedules.map((s) =>
+                s.id === scheduleId && s.status === "host_confirmed"
+                  ? { ...s, status: "confirmed" as const }
+                  : s,
               ),
             }
           : p,
@@ -707,6 +754,12 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
       participantProfile: { ...profile },
       status: "applied",
       appliedAt: new Date().toISOString(),
+      teamId: pickTeamId(profile.purpose || selectedScheduleId || ""),
+      listingType: schedule.listingType,
+      listingPrice: schedule.listingPrice,
+      agencyLabel: schedule.agencyLabel,
+      unitSummary: schedule.unitSummary,
+      listingNote: schedule.listingNote,
     };
 
     const nextBookings = [...appliedBookings, booking];
@@ -717,6 +770,8 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
     setSelectedScheduleId(null);
     setSelectedPropertyId(null);
     saveSelectedScheduleId(null);
+    setApplicationSurveyCompleted(true);
+    saveApplicationSurveyCompleted(true);
 
     return { success: true };
   }, [
@@ -738,8 +793,11 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
       selectedPropertyId,
       activePropertyId,
       isHydrated,
+      householdSurveyCompleted,
+      applicationSurveyCompleted,
       guestSchedules,
       setProfileField,
+      completeHouseholdSurvey,
       selectSchedule,
       clearSelectedSchedule,
       isSurveyComplete,
@@ -756,6 +814,7 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
       setDraftGuideSaveDefault,
       finalizePropertyRegistration,
       confirmHostSchedule,
+      approveOwnerSchedule,
       completeHostSchedule,
       getBookingsForSchedule,
       getCompletedSchedules,
@@ -782,8 +841,11 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
       selectedPropertyId,
       activePropertyId,
       isHydrated,
+      householdSurveyCompleted,
+      applicationSurveyCompleted,
       guestSchedules,
       setProfileField,
+      completeHouseholdSurvey,
       selectSchedule,
       clearSelectedSchedule,
       isSurveyComplete,
@@ -800,6 +862,7 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
       setDraftGuideSaveDefault,
       finalizePropertyRegistration,
       confirmHostSchedule,
+      approveOwnerSchedule,
       completeHostSchedule,
       getBookingsForSchedule,
       getCompletedSchedules,

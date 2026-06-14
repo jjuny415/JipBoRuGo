@@ -1,15 +1,17 @@
-// Page: Layout-7.1.2 — 호스트 기본 안내 문구
+// Page: Layout-7.1.3 — 호스트 기본 안내 문구
 
 import type { HostGuideDetail, HostRegistrationDraft } from "@/types/host-property";
 
+export const DEFAULT_ONE_LINE_INTRO = "급매, 깔끔한 집";
+
 export const DEFAULT_HOST_GUIDE: HostGuideDetail = {
   transportationParking:
-    "주차: 단지내 주차장, 다온부동산 방문으로 호출 / 교통: 이대역 3번출구, 마포10번 버스",
+    "주차 : 단지내 주차장, 다온부동산 방문으로 호출 / 교통 : 이대역 3번출구, 마포10번 버스",
   meetingPlace: "마포프레스티지자이 단지 내 다온부동산 사무실",
   tourCourseGuide: "단지 브리핑, 단지투어, 실제 매물 확인",
   precautions:
     "현장 사진·영상 촬영은 미리 양해를 구해주세요! 임장리더인 임장메이트의 통제에 따라주세요!",
-  hostContact: "010-0000-0000",
+  hostContact: "편한 신발 복장, 날씨가 덥습니다.",
 };
 
 export const MOCK_SEARCH_RESULT = {
@@ -38,6 +40,7 @@ export function createEmptyDraft(): HostRegistrationDraft {
     tourUnit: "",
     isTourUnitPrivate: true,
     tourMateLabel: "공인호스트/실거주자",
+    oneLineIntro: DEFAULT_ONE_LINE_INTRO,
     imageUrl: "/images/apartment-placeholder.svg",
     pendingSchedules: [],
     guideDetail: { ...DEFAULT_HOST_GUIDE },

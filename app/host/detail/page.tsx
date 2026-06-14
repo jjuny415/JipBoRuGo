@@ -1,4 +1,4 @@
-// Page: Layout-7.2 (Host Mode 2 - Schedule Detail)
+// Page: Layout-7.2 (Host Mode — Schedule Detail)
 
 import { Suspense } from "react";
 import { HostScheduleDetailPage } from "@/components/host/HostScheduleDetailPage";

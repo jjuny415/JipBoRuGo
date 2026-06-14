@@ -2,6 +2,7 @@
 
 // Page: Layout-5 (Application)
 
+import { useEffect } from "react";
 import { AppLink } from "@/components/ui/AppLink";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
@@ -16,7 +17,19 @@ import { SURVEY_QUESTIONS } from "@/lib/application-questions";
 export function ApplicationPage() {
   const router = useRouter();
   const { displayName } = useApp();
-  const { isSurveyComplete, selectedScheduleId } = useApplication();
+  const {
+    isSurveyComplete,
+    selectedScheduleId,
+    applicationSurveyCompleted,
+    isHydrated,
+  } = useApplication();
+
+  useEffect(() => {
+    if (!isHydrated) return;
+    if (applicationSurveyCompleted && selectedScheduleId) {
+      router.replace(ROUTES.applyTerms);
+    }
+  }, [isHydrated, applicationSurveyCompleted, selectedScheduleId, router]);
 
   const handleNext = () => {
     if (!isSurveyComplete) return;
@@ -45,6 +58,18 @@ export function ApplicationPage() {
           {SURVEY_QUESTIONS.map((question) => (
             <SurveyQuestionBlock key={question.field} question={question} />
           ))}
+
+          <section>
+            <h3 className="mb-3 text-sm font-extrabold text-primary">
+              5. 주의 사항
+            </h3>
+            <div className="rounded-xl bg-gray-100 p-4 text-sm font-bold leading-relaxed text-gray-900">
+              <p>현장 사진·영상 촬영은 미리 양해를 구해주세요!</p>
+              <p className="mt-2">
+                임장리더인 임장메이트의 통제에 따라주세요!
+              </p>
+            </div>
+          </section>
         </div>
 
         <AnimatePresence>
@@ -53,7 +78,6 @@ export function ApplicationPage() {
               initial={{ opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 16 }}
-              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
               className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-0 right-0 z-30 mx-auto max-w-lg px-5"
             >
               <button
@@ -70,7 +94,10 @@ export function ApplicationPage() {
         {!selectedScheduleId ? (
           <p className="mt-6 text-center text-xs text-gray-500">
             일정을 먼저 선택해 주세요.{" "}
-            <AppLink href={ROUTES.detail} className="font-semibold text-primary underline">
+            <AppLink
+              href={ROUTES.detail}
+              className="font-semibold text-primary underline"
+            >
               상세 페이지로 이동
             </AppLink>
           </p>

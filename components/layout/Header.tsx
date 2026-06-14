@@ -2,13 +2,13 @@
 
 
 
-// Page: Layout-3~6 — 공통 헤더
+// Page: Layout-3~6.3 — 공통 헤더
 
 
 
 import { APP_NAME, ROUTES } from "@/lib/constants";
 
-import { HostModeToggle } from "@/components/main/HostModeToggle";
+import { ModeDropdown } from "@/components/main/ModeDropdown";
 
 import { AppLink } from "@/components/ui/AppLink";
 
@@ -52,7 +52,7 @@ export function Header() {
 
         </AppLink>
 
-        <HostModeToggle />
+        <ModeDropdown />
 
       </div>
 
