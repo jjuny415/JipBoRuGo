@@ -19,21 +19,34 @@ function ScheduleStatusCard({
   action?: React.ReactNode;
 }) {
   return (
-    <article className="flex items-stretch gap-2 rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
-      <div className="flex w-14 shrink-0 flex-col items-center justify-center rounded-md bg-primary px-1 py-2 text-center text-[10px] font-extrabold leading-tight text-white">
-        <span>{booking.listingType}</span>
-        <span>{booking.listingPrice}</span>
-      </div>
-      <div className="min-w-0 flex-1 space-y-0.5 text-[11px] leading-snug text-gray-800">
-        <p className="font-bold text-gray-900">{booking.dateLabel}</p>
-        <p>{booking.timeRange}</p>
-        <p className="font-semibold">{booking.apartmentName}</p>
-        <p className="text-gray-500">
-          {booking.agencyLabel} | {booking.unitSummary}
+    <article className="flex items-stretch gap-0 overflow-hidden rounded-xl border border-primary/15 bg-gradient-to-r from-sky-soft/50 to-white shadow-sm">
+      <div className="flex w-[4.75rem] shrink-0 flex-col justify-center border-r border-primary/10 bg-white/60 px-2.5 py-3">
+        <p className="text-[11px] font-extrabold leading-snug text-primary line-clamp-4">
+          {booking.apartmentName || "단지명 없음"}
         </p>
       </div>
-      <div className="flex w-[72px] shrink-0 flex-col items-center justify-center gap-1">
-        <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[9px] font-bold text-primary">
+      <div className="min-w-0 flex-1 space-y-1 px-3 py-3 text-[11px] leading-snug text-gray-800">
+        <p className="text-xs font-extrabold text-gray-900">{booking.dateLabel}</p>
+        <p className="font-bold text-gray-900">{booking.timeRange}</p>
+        <p className="text-[10px] font-semibold text-gray-600">
+          {booking.agencyLabel}
+          {booking.unitSummary ? (
+            <>
+              <span className="mx-1 text-gray-300" aria-hidden>
+                ·
+              </span>
+              <span className="text-gray-700">{booking.unitSummary}</span>
+            </>
+          ) : null}
+        </p>
+        {booking.listingNote ? (
+          <p className="text-[10px] text-gray-400 line-clamp-2">
+            &ldquo;{booking.listingNote}&rdquo;
+          </p>
+        ) : null}
+      </div>
+      <div className="flex w-[76px] shrink-0 flex-col items-center justify-center gap-1.5 border-l border-primary/10 bg-white/40 p-2">
+        <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-bold text-primary">
           {statusLabel}
         </span>
         {action}

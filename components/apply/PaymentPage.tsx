@@ -125,26 +125,81 @@ export function PaymentPage() {
         </div>
 
         <div className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-0 right-0 z-30 mx-auto max-w-lg px-5">
-          <div className="relative overflow-hidden rounded-full bg-gray-200">
+          <div className="relative h-14 overflow-hidden rounded-full bg-gray-100 shadow-inner">
             <motion.div
-              className="absolute inset-y-0 left-0 bg-primary/20"
-              style={{ width: `${slideProgress}%` }}
+              className="absolute inset-y-0 left-0 rounded-full bg-primary/25"
+              style={{ width: `calc(${slideProgress}% + 3.5rem)` }}
             />
+            <p
+              className="pointer-events-none absolute inset-0 flex items-center justify-center pl-10 text-sm font-bold text-primary"
+              style={{ opacity: Math.max(0, 1 - slideProgress / 50) }}
+            >
+              밀어서 결제하기
+            </p>
             <input
               type="range"
               min={0}
               max={100}
               value={slideProgress}
               onChange={(e) => handleSlide(Number(e.target.value))}
-              className="relative z-10 w-full accent-primary"
+              disabled={isPaying}
+              className="slide-to-pay absolute inset-0 z-10 h-full w-full cursor-grab bg-transparent disabled:cursor-default"
               aria-label="밀어서 결제하기"
             />
-            <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm font-bold text-primary">
-              밀어서 결제하기
-            </p>
           </div>
         </div>
       </PageTransition>
+
+      <style jsx>{`
+        .slide-to-pay {
+          -webkit-appearance: none;
+          appearance: none;
+          margin: 0;
+        }
+        .slide-to-pay:focus {
+          outline: none;
+        }
+        .slide-to-pay::-webkit-slider-runnable-track {
+          background: transparent;
+          height: 100%;
+        }
+        .slide-to-pay::-moz-range-track {
+          background: transparent;
+          height: 100%;
+        }
+        .slide-to-pay::-webkit-slider-thumb {
+          -webkit-appearance: none;
+          appearance: none;
+          height: 3rem;
+          width: 3rem;
+          margin-left: 0.25rem;
+          border-radius: 9999px;
+          background: var(--primary);
+          box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='9 6 15 12 9 18'/%3E%3C/svg%3E");
+          background-repeat: no-repeat;
+          background-position: center;
+          cursor: grab;
+        }
+        .slide-to-pay::-moz-range-thumb {
+          height: 3rem;
+          width: 3rem;
+          border: none;
+          border-radius: 9999px;
+          background: var(--primary);
+          box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='9 6 15 12 9 18'/%3E%3C/svg%3E");
+          background-repeat: no-repeat;
+          background-position: center;
+          cursor: grab;
+        }
+        .slide-to-pay:disabled::-webkit-slider-thumb {
+          cursor: default;
+        }
+        .slide-to-pay:disabled::-moz-range-thumb {
+          cursor: default;
+        }
+      `}</style>
     </AppShell>
   );
 }

@@ -277,7 +277,7 @@ function ReviewCard({
   const body = [
     ...review.presetReviewTexts,
     review.customMessage,
-    review.hostReply ? `호스트 답글: ${review.hostReply}` : "",
+    review.hostReply ? `동네가이드 답글: ${review.hostReply}` : "",
   ]
     .filter(Boolean)
     .join(" ");

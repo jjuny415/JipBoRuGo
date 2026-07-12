@@ -4,6 +4,8 @@ export const STORAGE_KEYS = {
   properties: "zipborugo:properties",
   hostMode: "zipborugo:host-mode",
   appMode: "zipborugo:app-mode",
+  userInfo: "userInfo",
+  authUser: "zipborugo:auth-user",
   profile: "zipborugo:profile",
   schedules: "zipborugo:schedules",
   bookings: "zipborugo:bookings",
@@ -17,10 +19,14 @@ export const STORAGE_KEYS = {
   profilePhoto: "zipborugo:profile-photo",
   householdSurveyCompleted: "zipborugo:household-survey-completed",
   applicationSurveyCompleted: "zipborugo:application-survey-completed",
+  guestHiddenProperties: "zipborugo:guest-hidden-properties",
 } as const;
 
 export const ROUTES = {
   home: "/",
+  login: "/login",
+  kakaoCallback: "/auth/kakao/callback",
+  naverCallback: "/auth/naver/callback",
   detail: "/detail",
   apply: "/apply",
   applyTerms: "/apply/terms",
@@ -30,13 +36,12 @@ export const ROUTES = {
   hostRegister: "/host/register",
   hostAdd: "/host/add",
   hostAddTime: "/host/add/time",
-  hostAddDetail: "/host/add/detail",
   hostDetail: "/host/detail",
   hostScheduleConfirm: "/host/schedule/confirm",
   applyPayment: "/apply/payment",
 } as const;
 
-export const DEFAULT_HOST_NAME = "호스트";
+export const DEFAULT_HOST_NAME = "동네가이드";
 
 export const SCHEDULE_CAPACITY = 5;
 

@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useApp } from "@/components/providers/AppProvider";
 import { useApplication } from "@/components/providers/ApplicationProvider";
 import { ProfilePhotoAvatar } from "@/components/mypage/ProfilePhotoAvatar";
+import { LogoutButton } from "@/components/mypage/LogoutButton";
 import { AppLink } from "@/components/ui/AppLink";
 import { DEFAULT_PHONE, ROUTES } from "@/lib/constants";
 import { toPath } from "@/lib/paths";
@@ -28,7 +29,7 @@ export function HostProfileSection({
   profile,
   onUpdateProfile,
 }: HostProfileSectionProps) {
-  const { displayName } = useApp();
+  const { displayName, phone } = useApp();
   const { getCompletedSchedules, getPrimaryHostKey, getReviewSummary } =
     useApplication();
 
@@ -109,7 +110,11 @@ export function HostProfileSection({
       <ul className="divide-y divide-sky-100 border-t border-sky-100">
         {PROFILE_ROWS.map((row) => {
           const value =
-            row.key === "phone" ? profile.phone || DEFAULT_PHONE : profile[row.key];
+            row.key === "phone"
+              ? profile.phone && profile.phone !== DEFAULT_PHONE
+                ? profile.phone
+                : phone
+              : profile[row.key];
 
           return (
             <li key={row.key}>
@@ -149,6 +154,8 @@ export function HostProfileSection({
           );
         })}
       </ul>
+
+      <LogoutButton />
     </div>
   );
 }

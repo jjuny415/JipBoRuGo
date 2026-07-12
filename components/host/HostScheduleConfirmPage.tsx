@@ -6,11 +6,13 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
 import { AppShell } from "@/components/layout/AppShell";
 import { AppLink } from "@/components/ui/AppLink";
+import { HostImjangScheduleCard } from "@/components/host/HostImjangScheduleCard";
+import { ApplicantListSection } from "@/components/host/ApplicantListSection";
 import { useApplication } from "@/components/providers/ApplicationProvider";
 import { PageTransition } from "@/components/ui/PageTransition";
 import { buildListingMeta } from "@/lib/host-utils";
+import { resolveTourCardPhase } from "@/lib/tour-card";
 import { ROUTES } from "@/lib/constants";
-import { TEAM_AVATAR_STYLES, teamColorIndex } from "@/lib/team-colors";
 
 export function HostScheduleConfirmPage() {
   const router = useRouter();
@@ -24,6 +26,7 @@ export function HostScheduleConfirmPage() {
     confirmHostSchedule,
     completeHostSchedule,
     isHydrated,
+    isTourCreator,
   } = useApplication();
 
   const property = propertyId ? getPropertyById(propertyId) : undefined;
@@ -55,12 +58,17 @@ export function HostScheduleConfirmPage() {
   }
 
   const listing = buildListingMeta(property);
+  const canManage = isTourCreator(property.id);
   const isAwaitingHost = schedule.status === "pending";
   const isAwaitingOwner = schedule.status === "host_confirmed";
   const isReadyToComplete = schedule.status === "confirmed";
   const isCompleted = schedule.status === "completed";
 
   const handlePrimaryAction = () => {
+    if (!canManage) {
+      alert("이 투어를 관리할 권한이 없습니다.");
+      return;
+    }
     if (isCompleted || isAwaitingOwner) return;
 
     if (isReadyToComplete) {
@@ -71,28 +79,15 @@ export function HostScheduleConfirmPage() {
     }
 
     confirmHostSchedule(property.id, schedule.id);
-    alert("호스트 일정이 확정되었습니다. 집주인 승인을 기다려주세요!");
+    alert("동네가이드 일정이 확정되었습니다. 집주인 승인을 기다려주세요!");
     router.push(`${ROUTES.mypage}?view=schedule`);
   };
-
-  const applicants =
-    bookings.length > 0
-      ? bookings.map((b) => ({
-          id: b.id,
-          name: b.participantName,
-          teamId: b.teamId,
-        }))
-      : Array.from({ length: schedule.enrolledCount }, (_, i) => ({
-          id: `placeholder-${i}`,
-          name: "Name",
-          teamId: `team-${i % TEAM_AVATAR_STYLES.length}`,
-        }));
 
   return (
     <AppShell>
       <PageTransition className="pb-28">
         <h2 className="mb-6 text-lg font-extrabold leading-snug text-primary">
-          호스트님. {schedule.dateLabel} {schedule.timeRange} 임장 일정을
+          동네가이드님. {schedule.dateLabel} {schedule.timeRange} 임장 일정을
           {isReadyToComplete
             ? " 완료해주세요!"
             : isAwaitingOwner
@@ -100,55 +95,22 @@ export function HostScheduleConfirmPage() {
               : " 확정해주세요!"}
         </h2>
 
-        <section className="mb-8 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-          <div className="flex items-stretch gap-3">
-            <div className="flex w-14 shrink-0 flex-col items-center justify-center rounded-md bg-primary px-1 py-2 text-center text-[10px] font-extrabold leading-tight text-white">
-              <span>{listing.listingType}</span>
-              <span>{listing.listingPrice}</span>
-            </div>
-            <div className="min-w-0 flex-1 space-y-1 text-[11px] leading-snug text-gray-800">
-              <p className="font-bold text-gray-900">{schedule.dateLabel}</p>
-              <p>{schedule.timeRange}</p>
-              <p className="font-semibold">
-                {listing.agencyLabel} | {listing.unitSummary}
-              </p>
-              <p className="text-gray-500">
-                &ldquo;{listing.listingNote}&rdquo;
-              </p>
-            </div>
-          </div>
-        </section>
-
         <section className="mb-8">
-          <h3 className="mb-4 text-base font-extrabold text-primary">신청자</h3>
-          <div className="flex flex-wrap justify-center gap-4">
-            {applicants.map((applicant) => {
-              const colorIdx = teamColorIndex(applicant.teamId);
-              const colorClass = TEAM_AVATAR_STYLES[colorIdx];
-
-              return (
-                <div
-                  key={applicant.id}
-                  className="flex w-20 flex-col items-center gap-1"
-                >
-                  <div
-                    className={[
-                      "flex h-16 w-16 items-center justify-center rounded-full text-[10px] font-bold text-white ring-4",
-                      colorClass,
-                    ].join(" ")}
-                  >
-                    Photo
-                  </div>
-                  <p className="text-center text-[10px] font-bold text-primary">
-                    {applicant.name}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
+          <HostImjangScheduleCard
+            propertyName={property.name}
+            dateLabel={schedule.dateLabel}
+            timeRange={schedule.timeRange}
+            agencyLabel={listing.agencyLabel}
+            tourCourse={listing.unitSummary}
+            listingNote={listing.listingNote}
+            tourCardPhase={resolveTourCardPhase(schedule)}
+            creatorName={property.creatorName}
+          />
         </section>
 
-        {!isCompleted && !isAwaitingOwner ? (
+        <ApplicantListSection bookings={bookings} />
+
+        {canManage && !isCompleted && !isAwaitingOwner ? (
           <div className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-0 right-0 z-30 mx-auto max-w-lg px-5">
             <motion.button
               type="button"

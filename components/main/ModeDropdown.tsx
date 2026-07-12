@@ -1,16 +1,19 @@
 "use client";
 
-// Page: Layout-6.3 (Mode Change — 게스트/호스트/Owner)
+// Page: Layout-6.3 (Mode Change — 미래주민/호스트)
 
 import { useEffect, useRef, useState } from "react";
 import { useModeSwitch } from "@/hooks/useModeSwitch";
 import type { AppMode } from "@/types/user";
 
 const MODE_LABELS: Record<AppMode, string> = {
-  guest: "게스트 모드",
+  guest: "미래주민 모드",
   owner: "Owner 모드",
-  host: "호스트 모드",
+  host: "동네가이드 모드",
 };
+
+// Owner 모드는 현재 숨김 처리 (미래주민/호스트만 노출)
+const SELECTABLE_MODES: AppMode[] = ["guest", "host"];
 
 export function ModeDropdown() {
   const { appMode, switchAppMode } = useModeSwitch();
@@ -49,7 +52,7 @@ export function ModeDropdown() {
           role="listbox"
           className="absolute right-0 top-full z-30 mt-1 min-w-[8.5rem] overflow-hidden rounded-lg border border-sky-100 bg-white py-1 shadow-lg"
         >
-          {(["guest", "owner", "host"] as AppMode[]).map((mode) => (
+          {SELECTABLE_MODES.map((mode) => (
             <li key={mode}>
               <button
                 type="button"

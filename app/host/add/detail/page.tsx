@@ -1,7 +1,8 @@
-// Page: Layout-7.1.3 (Host Mode — Guide Detail)
+// Page: Layout-7.1.1 (Host — List Adding) — /host/add/detail 구 경로 리다이렉트
 
-import { HostAddDetailPage } from "@/components/host/add/HostAddDetailPage";
+import { redirect } from "next/navigation";
+import { ROUTES } from "@/lib/constants";
 
-export default function Page() {
-  return <HostAddDetailPage />;
+export default function HostAddDetailRedirectPage() {
+  redirect(ROUTES.hostAdd);
 }

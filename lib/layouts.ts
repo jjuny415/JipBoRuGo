@@ -1,6 +1,8 @@
 // Layout Registry — 집보러GO 레이아웃 단일 소스 (신규/변경 시 .cursor/rules/zipborugo-layouts.mdc도 갱신)
 
 export type LayoutId =
+  | "1"
+  | "2"
   | "3"
   | "3.1"
   | "3.2"
@@ -17,7 +19,6 @@ export type LayoutId =
   | "7.1"
   | "7.1.1"
   | "7.1.2"
-  | "7.1.3"
   | "7.2"
   | "7.3"
   | "7.4"
@@ -38,7 +39,9 @@ export interface LayoutEntry {
 
 /** 구현 완료 레이아웃 목록 — Cursor rule과 동기화 유지 */
 export const LAYOUT_REGISTRY: readonly LayoutEntry[] = [
-  { id: "3", label: "메인 (게스트)", route: "/", component: "MainPage" },
+  { id: "1", label: "Onboarding 정보 입력", route: "/", component: "OnboardingForm" },
+  { id: "2", label: "로그인 (간편 로그인)", route: "/login", component: "LoginPage" },
+  { id: "3", label: "메인 (미래주민)", route: "/", component: "MainPage" },
   { id: "3.1", label: "메인 빈 리스트", route: "/", component: "PropertyList" },
   { id: "3.2", label: "메인 단지 카드", route: "/", component: "PropertyCard" },
   { id: "3.3", label: "세대 구성 팝업", route: "/", component: "HouseholdSurveyModal" },
@@ -64,13 +67,7 @@ export const LAYOUT_REGISTRY: readonly LayoutEntry[] = [
   { id: "7.1", label: "Host Main", route: "/", component: "HostMainList" },
   { id: "7.1.1", label: "Host List Adding", route: "/host/add", component: "HostAddPage" },
   { id: "7.1.2", label: "Host Time Set", route: "/host/add/time", component: "HostAddTimePage" },
-  {
-    id: "7.1.3",
-    label: "Host Guide Detail",
-    route: "/host/add/detail",
-    component: "HostAddDetailPage",
-  },
-  { id: "7.2", label: "Host Schedule Detail", route: "/host/detail", component: "HostScheduleDetailPage" },
+  { id: "7.2", label: "Host Card Detail (7.1-2)", route: "/host/detail", component: "HostScheduleDetailPage" },
   {
     id: "7.3",
     label: "Host Schedule Confirm",

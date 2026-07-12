@@ -3,53 +3,65 @@
 // Page: Layout-7.4 (Host Dashboard — Schedule)
 
 import { useApplication } from "@/components/providers/ApplicationProvider";
-import { useModeSwitch } from "@/hooks/useModeSwitch";
+import { useApp } from "@/components/providers/AppProvider";
 import { AppLink } from "@/components/ui/AppLink";
 import {
-  groupHostSchedulesForDashboard,
+  HostImjangScheduleCard,
+  HOST_CARD_ACTION_CLASS,
+} from "@/components/host/HostImjangScheduleCard";
+import {
+  groupHostTourCardsByPhase,
   type HostDashboardScheduleItem,
 } from "@/lib/host-schedule-status";
 import { ROUTES } from "@/lib/constants";
+import { getAuthUserKey } from "@/lib/tour-card";
 import { toPath } from "@/lib/paths";
 
 function HostDashboardCard({
   item,
-  detailHref,
-  onOwnerClick,
+  confirmHref,
+  onDelete,
+  showDelete,
 }: {
   item: HostDashboardScheduleItem;
-  detailHref: string;
-  onOwnerClick?: () => void;
+  confirmHref: string;
+  onDelete?: () => void;
+  showDelete?: boolean;
 }) {
-  const actionClass =
-    "flex min-h-[56px] w-full flex-col items-center justify-center rounded-lg bg-primary px-1 py-2 text-center text-[10px] font-bold leading-tight text-white active:scale-[0.98]";
-
   return (
-    <article className="flex items-stretch gap-2 rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
-      <div className="flex w-14 shrink-0 flex-col items-center justify-center rounded-md bg-primary px-1 py-2 text-center text-[10px] font-extrabold leading-tight text-white">
-        <span>{item.listingType}</span>
-        <span>{item.listingPrice}</span>
-      </div>
-      <div className="min-w-0 flex-1 space-y-0.5 text-[11px] leading-snug text-gray-800">
-        <p className="font-bold text-gray-900">{item.dateLabel}</p>
-        <p>{item.timeRange}</p>
-        <p className="font-semibold">
-          {item.agencyLabel} | {item.unitSummary}
-        </p>
-        <p className="text-gray-500">{item.listingNote}</p>
-      </div>
-      <div className="flex w-[72px] shrink-0 items-center justify-center">
-        {onOwnerClick ? (
-          <button type="button" onClick={onOwnerClick} className={actionClass}>
-            상세보기
-          </button>
+    <HostImjangScheduleCard
+      propertyName={item.propertyName}
+      dateLabel={item.dateLabel}
+      timeRange={item.timeRange}
+      agencyLabel={item.agencyLabel}
+      tourCourse={item.unitSummary}
+      listingNote={item.listingNote}
+      tourCardPhase={item.tourCardPhase}
+      creatorName={item.creatorName}
+      action={
+        item.tourCardPhase === "completed" ? (
+          <span className="flex min-h-[56px] w-full flex-col items-center justify-center rounded-lg bg-gray-200 px-1.5 py-2 text-center text-[10px] font-bold leading-tight text-gray-600">
+            투어 완료
+          </span>
         ) : (
-          <AppLink href={detailHref} className={actionClass}>
-            상세보기
+          <AppLink href={confirmHref} className={HOST_CARD_ACTION_CLASS}>
+            신청자 현황
+            <br />({item.enrolledCount}/{item.capacity}명)
           </AppLink>
-        )}
-      </div>
-    </article>
+        )
+      }
+      manageAction={
+        showDelete && onDelete ? (
+          <button
+            type="button"
+            onClick={onDelete}
+            className="w-full rounded-lg border border-gray-200 bg-white px-1 py-1.5 text-[9px] font-bold text-gray-500 active:scale-[0.98]"
+          >
+            삭제
+          </button>
+        ) : null
+      }
+    />
   );
 }
 
@@ -81,15 +93,17 @@ function HostDashboardSection({
 }
 
 export function HostScheduleDashboardSection() {
-  const { registeredProperties, isHydrated } = useApplication();
-  const { switchAppMode } = useModeSwitch();
+  const { registeredProperties, isHydrated, deleteTourSchedule } =
+    useApplication();
+  const { authUser } = useApp();
 
   if (!isHydrated) {
     return <div className="flex-1" aria-hidden />;
   }
 
-  const { awaitingHostConfirm, awaitingOwner, upcoming } =
-    groupHostSchedulesForDashboard(registeredProperties);
+  const creatorId = getAuthUserKey(authUser);
+  const { created, hasApplicants, approved, completed } =
+    groupHostTourCardsByPhase(registeredProperties, creatorId);
 
   const confirmHref = (item: HostDashboardScheduleItem) =>
     toPath(ROUTES.hostScheduleConfirm, {
@@ -97,35 +111,49 @@ export function HostScheduleDashboardSection() {
       scheduleId: item.scheduleId,
     });
 
-  const upcomingHref = (item: HostDashboardScheduleItem) =>
-    toPath(ROUTES.hostDetail, { id: item.propertyId });
+  const renderCard = (item: HostDashboardScheduleItem) => (
+    <HostDashboardCard
+      item={item}
+      confirmHref={confirmHref(item)}
+      showDelete={item.tourCardPhase === "created"}
+      onDelete={() => {
+        const result = deleteTourSchedule(item.propertyId, item.scheduleId);
+        if (!result.success) {
+          alert(result.message);
+        }
+      }}
+    />
+  );
+
+  if (!creatorId) {
+    return (
+      <p className="rounded-xl border border-dashed border-sky-100 py-8 text-center text-sm text-gray-500">
+        로그인 후 내가 올린 투어를 확인할 수 있어요.
+      </p>
+    );
+  }
 
   return (
     <div className="pb-4">
       <HostDashboardSection
-        title={`일정 확정 대기중 임장 ${awaitingHostConfirm.length}건`}
-        items={awaitingHostConfirm}
-        renderCard={(item) => (
-          <HostDashboardCard item={item} detailHref={confirmHref(item)} />
-        )}
+        title={`1. 생성 완료 ${created.length}건`}
+        items={created}
+        renderCard={renderCard}
       />
       <HostDashboardSection
-        title={`집주인 승인 대기중 임장 ${awaitingOwner.length}건`}
-        items={awaitingOwner}
-        renderCard={(item) => (
-          <HostDashboardCard
-            item={item}
-            detailHref="#"
-            onOwnerClick={() => switchAppMode("owner")}
-          />
-        )}
+        title={`2. 신청 접수 중 ${hasApplicants.length}건`}
+        items={hasApplicants}
+        renderCard={renderCard}
       />
       <HostDashboardSection
-        title={`다가오는 임장 일정 ${upcoming.length}건`}
-        items={upcoming}
-        renderCard={(item) => (
-          <HostDashboardCard item={item} detailHref={upcomingHref(item)} />
-        )}
+        title={`3. 승인 완료 ${approved.length}건`}
+        items={approved}
+        renderCard={renderCard}
+      />
+      <HostDashboardSection
+        title={`4. 투어 완료 ${completed.length}건`}
+        items={completed}
+        renderCard={renderCard}
       />
     </div>
   );

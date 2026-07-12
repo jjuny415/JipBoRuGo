@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "집보러GO",
     short_name: "집보러GO",
-    description: "주거 임장 플랫폼 — 호스트와 참여자가 함께하는 임장 경험",
+    description: "주거 임장 플랫폼 — 동네가이드와 참여자가 함께하는 임장 경험",
     start_url: "/",
     display: "standalone",
     orientation: "portrait",

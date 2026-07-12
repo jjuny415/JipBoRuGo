@@ -10,8 +10,9 @@ import {
   useMemo,
   useState,
 } from "react";
-import { SCHEDULE_CAPACITY, DEFAULT_PARTICIPANT_NAME } from "@/lib/constants";
-import { createEmptyDraft, MOCK_SEARCH_RESULT } from "@/lib/host-defaults";
+import { SCHEDULE_CAPACITY, DEFAULT_PARTICIPANT_NAME, DEFAULT_PHONE } from "@/lib/constants";
+import { createApplicationId } from "@/lib/application-booking";
+import { createEmptyDraft } from "@/lib/host-defaults";
 import {
   registeredToGuestSchedules,
   schedulesOverlap,
@@ -19,12 +20,20 @@ import {
 } from "@/lib/host-utils";
 import { MAX_BEST_REVIEWS } from "@/lib/review-presets";
 import { pickTeamId } from "@/lib/team-colors";
+import {
+  canDeleteTourCard,
+  getAuthUserKey,
+  isTourCreator,
+  syncExpiredTourSchedules,
+} from "@/lib/tour-card";
 import { buildReviewSummary, sortReviewsForDisplay } from "@/lib/review-utils";
 import {
   loadActivePropertyId,
   loadApplicationSurveyCompleted,
+  loadAuthUser,
   loadBestReviewIds,
   loadBookings,
+  loadGuestHiddenPropertyIds,
   loadHostGuideTemplates,
   loadHostRegistrationDraft,
   loadHouseholdSurveyCompleted,
@@ -32,10 +41,12 @@ import {
   loadRegisteredProperties,
   loadReviews,
   loadSelectedScheduleId,
+  loadUserInfo,
   saveActivePropertyId,
   saveApplicationSurveyCompleted,
   saveBestReviewIds,
   saveBookings,
+  saveGuestHiddenPropertyIds,
   saveHostGuideTemplates,
   saveHostRegistrationDraft,
   saveHouseholdSurveyCompleted,
@@ -71,6 +82,8 @@ interface ApplicationContextValue {
   householdSurveyCompleted: boolean;
   applicationSurveyCompleted: boolean;
   guestSchedules: TourSchedule[];
+  /** 현재 미래주민이 메인에서 숨긴 단지 ID */
+  guestHiddenPropertyIds: string[];
   setProfileField: (field: ProfileField, value: string) => void;
   completeHouseholdSurvey: (composition: string) => void;
   selectSchedule: (scheduleId: string, propertyId?: string) => void;
@@ -82,7 +95,6 @@ interface ApplicationContextValue {
   availableScheduleCount: number;
   updateRegistrationDraft: (patch: Partial<HostRegistrationDraft>) => void;
   resetRegistrationDraft: (editingPropertyId?: string) => void;
-  applyMockSearchResult: () => void;
   addDraftTimeSlot: (
     slot: Omit<HostPropertySchedule, "id" | "enrolledCount" | "status">,
   ) => { success: boolean; message?: string };
@@ -93,6 +105,7 @@ interface ApplicationContextValue {
     success: boolean;
     message?: string;
     propertyId?: string;
+    property?: RegisteredProperty;
   };
   confirmHostSchedule: (propertyId: string, scheduleId: string) => void;
   approveOwnerSchedule: (propertyId: string, scheduleId: string) => void;
@@ -103,6 +116,15 @@ interface ApplicationContextValue {
     propertyId: string,
     slots: Omit<HostPropertySchedule, "id" | "enrolledCount" | "status">[],
   ) => { success: boolean; message?: string };
+  deleteTourSchedule: (
+    propertyId: string,
+    scheduleId: string,
+  ) => { success: boolean; message?: string };
+  isTourCreator: (propertyId: string) => boolean;
+  updatePropertyTourComponents: (
+    propertyId: string,
+    tourComponents: string[],
+  ) => void;
   setActivePropertyId: (propertyId: string | null) => void;
   reviews: TourReview[];
   bestReviewIds: string[];
@@ -120,6 +142,10 @@ interface ApplicationContextValue {
     reviewId: string,
   ) => { success: boolean; message?: string };
   suspendReview: (reviewId: string) => void;
+  hideGuestProperty: (
+    propertyId: string,
+  ) => { success: boolean; message?: string };
+  syncGuestHiddenProperties: (guestUserKey: string | null) => void;
 }
 
 const ApplicationContext = createContext<ApplicationContextValue | null>(null);
@@ -160,15 +186,22 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
   const [householdSurveyCompleted, setHouseholdSurveyCompleted] = useState(false);
   const [applicationSurveyCompleted, setApplicationSurveyCompleted] =
     useState(false);
+  const [guestHiddenPropertyIds, setGuestHiddenPropertyIds] = useState<string[]>(
+    [],
+  );
   const [isHydrated, setIsHydrated] = useState(false);
 
   useEffect(() => {
-    const properties = loadRegisteredProperties();
+    const loaded = loadRegisteredProperties();
+    const properties = syncExpiredTourSchedules(loaded);
     const savedDraft = loadHostRegistrationDraft();
     const templates = loadHostGuideTemplates();
 
     setProfile(loadProfile());
     setRegisteredProperties(properties);
+    if (properties !== loaded) {
+      saveRegisteredProperties(properties);
+    }
     setRegistrationDraft(
       savedDraft ?? {
         ...createEmptyDraft(),
@@ -182,6 +215,10 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
     setBestReviewIds(loadBestReviewIds());
     setHouseholdSurveyCompleted(loadHouseholdSurveyCompleted());
     setApplicationSurveyCompleted(loadApplicationSurveyCompleted());
+    const authUser = loadAuthUser();
+    setGuestHiddenPropertyIds(
+      loadGuestHiddenPropertyIds(getAuthUserKey(authUser) ?? ""),
+    );
     setIsHydrated(true);
   }, []);
 
@@ -282,21 +319,6 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
     [guestSchedules],
   );
 
-  const applyMockSearchResult = useCallback(() => {
-    updateRegistrationDraft({
-      name: MOCK_SEARCH_RESULT.name,
-      address: MOCK_SEARCH_RESULT.address,
-      district: MOCK_SEARCH_RESULT.district,
-      totalHouseholds: MOCK_SEARCH_RESULT.totalHouseholds,
-      constructionYearMonth: MOCK_SEARCH_RESULT.constructionYearMonth,
-      buildingAgeYears: MOCK_SEARCH_RESULT.buildingAgeYears,
-      floorAreaRatio: MOCK_SEARCH_RESULT.floorAreaRatio,
-      buildingCoverageRatio: MOCK_SEARCH_RESULT.buildingCoverageRatio,
-      imageUrl: MOCK_SEARCH_RESULT.imageUrl,
-      searchQuery: MOCK_SEARCH_RESULT.name,
-    });
-  }, [updateRegistrationDraft]);
-
   const addDraftTimeSlot = useCallback(
     (
       slot: Omit<HostPropertySchedule, "id" | "enrolledCount" | "status">,
@@ -357,12 +379,13 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
     success: boolean;
     message?: string;
     propertyId?: string;
+    property?: RegisteredProperty;
   } => {
     if (!registrationDraft.name) {
       return { success: false, message: "아파트 단지를 검색해 주세요." };
     }
-    if (!registrationDraft.tourUnit) {
-      return { success: false, message: "임장물건을 입력해 주세요." };
+    if (registrationDraft.tourComponents.length === 0) {
+      return { success: false, message: "투어 플랜을 1개 이상 선택해 주세요." };
     }
     if (registrationDraft.pendingSchedules.length === 0) {
       return { success: false, message: "임장 시간을 1개 이상 추가해 주세요." };
@@ -390,27 +413,34 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
 
     if (registrationDraft.editingPropertyId) {
       const propertyId = registrationDraft.editingPropertyId;
-      const next = registeredProperties.map((p) =>
-        p.id === propertyId
-          ? {
-              ...p,
-              tourUnit: registrationDraft.tourUnit,
-              isTourUnitPrivate: registrationDraft.isTourUnitPrivate,
-              oneLineIntro: registrationDraft.oneLineIntro,
-              guideDetail: { ...registrationDraft.guideDetail },
-              schedules: [...p.schedules, ...schedules],
-            }
-          : p,
-      );
+      let updatedProperty: RegisteredProperty | undefined;
+      const next = registeredProperties.map((p) => {
+        if (p.id !== propertyId) return p;
+        updatedProperty = {
+          ...p,
+          tourUnit: registrationDraft.tourUnit,
+          isTourUnitPrivate: registrationDraft.isTourUnitPrivate,
+          tourComponents: [...registrationDraft.tourComponents],
+          oneLineIntro: registrationDraft.oneLineIntro,
+          guideDetail: { ...registrationDraft.guideDetail },
+          schedules: [...p.schedules, ...schedules],
+        };
+        return updatedProperty;
+      });
       persistProperties(next);
       saveHostRegistrationDraft(null);
       setRegistrationDraft(createEmptyDraft());
-      return { success: true, propertyId };
+      return { success: true, propertyId, property: updatedProperty };
     }
 
     const propertyId = `property-${Date.now()}`;
+    const authUser = loadAuthUser();
+    const creatorId = getAuthUserKey(authUser) ?? "";
+    const creatorName = authUser?.name?.trim() || "동네가이드";
     const newProperty: RegisteredProperty = {
       id: propertyId,
+      creatorId,
+      creatorName,
       name: registrationDraft.name,
       address: registrationDraft.address,
       district: registrationDraft.district,
@@ -421,8 +451,12 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
       buildingCoverageRatio: registrationDraft.buildingCoverageRatio,
       tourUnit: registrationDraft.tourUnit,
       isTourUnitPrivate: registrationDraft.isTourUnitPrivate,
+      tourComponents: [...registrationDraft.tourComponents],
       tourMateLabel: registrationDraft.tourMateLabel,
       oneLineIntro: registrationDraft.oneLineIntro,
+      kaptCode: registrationDraft.kaptCode,
+      subwayStation: registrationDraft.subwayStation,
+      useApprovalDate: registrationDraft.useApprovalDate,
       imageUrl: registrationDraft.imageUrl,
       photoUrl: registrationDraft.photoUrl,
       guideDetail: { ...registrationDraft.guideDetail },
@@ -434,7 +468,7 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
     saveHostRegistrationDraft(null);
     setRegistrationDraft(createEmptyDraft());
     setActivePropertyId(propertyId);
-    return { success: true, propertyId };
+    return { success: true, propertyId, property: newProperty };
   }, [
     registrationDraft,
     registeredProperties,
@@ -444,6 +478,9 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
 
   const confirmHostSchedule = useCallback(
     (propertyId: string, scheduleId: string) => {
+      const property = registeredProperties.find((p) => p.id === propertyId);
+      if (!property || !isTourCreator(property, loadAuthUser())) return;
+
       const next = registeredProperties.map((p) =>
         p.id === propertyId
           ? {
@@ -552,7 +589,7 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
       const hostDisplayName =
         property?.tourMateLabel ??
         reviews.find((r) => r.hostKey === hostKey)?.hostDisplayName ??
-        "호스트";
+        "동네가이드";
       return buildReviewSummary(
         hostKey,
         hostDisplayName,
@@ -660,6 +697,91 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
     [reviews, bestReviewIds],
   );
 
+  const updatePropertyTourComponents = useCallback(
+    (propertyId: string, tourComponents: string[]) => {
+      const property = registeredProperties.find((p) => p.id === propertyId);
+      if (!property || !isTourCreator(property, loadAuthUser())) return;
+
+      const next = registeredProperties.map((p) =>
+        p.id === propertyId
+          ? { ...p, tourComponents: [...tourComponents] }
+          : p,
+      );
+      persistProperties(next);
+    },
+    [registeredProperties, persistProperties],
+  );
+
+  const syncGuestHiddenProperties = useCallback((guestUserKey: string | null) => {
+    if (!guestUserKey) {
+      setGuestHiddenPropertyIds([]);
+      return;
+    }
+    setGuestHiddenPropertyIds(loadGuestHiddenPropertyIds(guestUserKey));
+  }, []);
+
+  const hideGuestProperty = useCallback(
+    (propertyId: string) => {
+      const guestUserKey = getAuthUserKey(loadAuthUser());
+      if (!guestUserKey) {
+        return { success: false, message: "로그인 후 삭제할 수 있어요." };
+      }
+      if (guestHiddenPropertyIds.includes(propertyId)) {
+        return { success: true };
+      }
+      const next = [...guestHiddenPropertyIds, propertyId];
+      setGuestHiddenPropertyIds(next);
+      saveGuestHiddenPropertyIds(guestUserKey, next);
+      return { success: true };
+    },
+    [guestHiddenPropertyIds],
+  );
+
+  const deleteTourSchedule = useCallback(
+    (propertyId: string, scheduleId: string) => {
+      const authUser = loadAuthUser();
+      const property = registeredProperties.find((p) => p.id === propertyId);
+      if (!property) {
+        return { success: false, message: "매물을 찾을 수 없습니다." };
+      }
+      const schedule = property.schedules.find((s) => s.id === scheduleId);
+      if (!schedule) {
+        return { success: false, message: "투어 일정을 찾을 수 없습니다." };
+      }
+      if (!canDeleteTourCard(property, schedule, authUser)) {
+        return {
+          success: false,
+          message:
+            "삭제 권한이 없거나, 신청이 시작된 투어는 삭제할 수 없습니다.",
+        };
+      }
+
+      const remainingSchedules = property.schedules.filter(
+        (s) => s.id !== scheduleId,
+      );
+      const next =
+        remainingSchedules.length === 0
+          ? registeredProperties.filter((p) => p.id !== propertyId)
+          : registeredProperties.map((p) =>
+              p.id === propertyId
+                ? { ...p, schedules: remainingSchedules }
+                : p,
+            );
+      persistProperties(next);
+      return { success: true };
+    },
+    [registeredProperties, persistProperties],
+  );
+
+  const checkIsTourCreator = useCallback(
+    (propertyId: string) => {
+      const property = registeredProperties.find((p) => p.id === propertyId);
+      if (!property) return false;
+      return isTourCreator(property, loadAuthUser());
+    },
+    [registeredProperties],
+  );
+
   const addSchedulesToProperty = useCallback(
     (
       propertyId: string,
@@ -668,6 +790,9 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
       const property = registeredProperties.find((p) => p.id === propertyId);
       if (!property) {
         return { success: false, message: "매물을 찾을 수 없습니다." };
+      }
+      if (!isTourCreator(property, loadAuthUser())) {
+        return { success: false, message: "이 투어를 수정할 권한이 없습니다." };
       }
 
       for (const slot of slots) {
@@ -715,8 +840,22 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
       return { success: false, message: "이미 마감된 일정입니다." };
     }
 
+    const authUser = loadAuthUser();
+    const userInfo = loadUserInfo();
+    const applicantId =
+      getAuthUserKey(authUser) ?? `guest-anon-${Date.now()}`;
+    const participantName =
+      userInfo?.name?.trim() ||
+      authUser?.name?.trim() ||
+      DEFAULT_PARTICIPANT_NAME;
+    const participantPhone =
+      userInfo?.phone?.trim() && userInfo.phone !== DEFAULT_PHONE
+        ? userInfo.phone.trim()
+        : userInfo?.phone?.trim() || "-";
+
     const alreadyApplied = appliedBookings.some(
-      (b) => b.scheduleId === selectedScheduleId,
+      (b) =>
+        b.scheduleId === selectedScheduleId && b.applicantId === applicantId,
     );
     if (alreadyApplied) {
       return { success: false, message: "이미 신청한 일정입니다." };
@@ -743,18 +882,20 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
     );
 
     const booking: AppliedBooking = {
-      id: `booking-${selectedScheduleId}-${Date.now()}`,
+      id: createApplicationId(),
+      applicantId,
       scheduleId: schedule.id,
       propertyId: property.id,
       apartmentName: property.name,
       dateLabel: schedule.dateLabel,
       timeRange: schedule.timeRange,
       tourMateLabel: schedule.tourMateLabel,
-      participantName: DEFAULT_PARTICIPANT_NAME,
+      participantName,
+      participantPhone,
       participantProfile: { ...profile },
       status: "applied",
       appliedAt: new Date().toISOString(),
-      teamId: pickTeamId(profile.purpose || selectedScheduleId || ""),
+      teamId: pickTeamId(applicantId),
       listingType: schedule.listingType,
       listingPrice: schedule.listingPrice,
       agencyLabel: schedule.agencyLabel,
@@ -796,6 +937,7 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
       householdSurveyCompleted,
       applicationSurveyCompleted,
       guestSchedules,
+      guestHiddenPropertyIds,
       setProfileField,
       completeHouseholdSurvey,
       selectSchedule,
@@ -807,7 +949,6 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
       availableScheduleCount,
       updateRegistrationDraft,
       resetRegistrationDraft,
-      applyMockSearchResult,
       addDraftTimeSlot,
       removeDraftTimeSlot,
       updateDraftGuideField,
@@ -819,6 +960,9 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
       getBookingsForSchedule,
       getCompletedSchedules,
       addSchedulesToProperty,
+      deleteTourSchedule,
+      isTourCreator: checkIsTourCreator,
+      updatePropertyTourComponents,
       setActivePropertyId,
       reviews,
       bestReviewIds,
@@ -831,6 +975,8 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
       replyToReview,
       toggleBestReview,
       suspendReview,
+      hideGuestProperty,
+      syncGuestHiddenProperties,
     }),
     [
       profile,
@@ -844,6 +990,7 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
       householdSurveyCompleted,
       applicationSurveyCompleted,
       guestSchedules,
+      guestHiddenPropertyIds,
       setProfileField,
       completeHouseholdSurvey,
       selectSchedule,
@@ -855,7 +1002,6 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
       availableScheduleCount,
       updateRegistrationDraft,
       resetRegistrationDraft,
-      applyMockSearchResult,
       addDraftTimeSlot,
       removeDraftTimeSlot,
       updateDraftGuideField,
@@ -867,6 +1013,9 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
       getBookingsForSchedule,
       getCompletedSchedules,
       addSchedulesToProperty,
+      deleteTourSchedule,
+      checkIsTourCreator,
+      updatePropertyTourComponents,
       setActivePropertyId,
       reviews,
       bestReviewIds,
@@ -879,6 +1028,8 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
       replyToReview,
       toggleBestReview,
       suspendReview,
+      hideGuestProperty,
+      syncGuestHiddenProperties,
     ],
   );
 

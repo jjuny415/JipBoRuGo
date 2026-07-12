@@ -2,7 +2,8 @@
 
 import type { ParticipantProfile } from "@/types/application";
 import type { Property } from "@/types/property";
-import type { AppMode } from "@/types/user";
+import type { AppMode, UserInfo } from "@/types/user";
+import type { AuthUser } from "@/types/auth";
 import type { AppliedBooking, TourSchedule } from "@/types/schedule";
 import type {
   HostGuideTemplates,
@@ -11,7 +12,8 @@ import type {
 } from "@/types/host-property";
 import type { TourReview } from "@/types/review";
 import { BLANK_PROFILE } from "@/types/application";
-import { DEFAULT_HOST_GUIDE, DEFAULT_ONE_LINE_INTRO } from "@/lib/host-defaults";
+import { createApplicationId } from "@/lib/application-booking";
+import { DEFAULT_HOST_GUIDE, DEFAULT_ONE_LINE_INTRO, sanitizeMeetingPlace, sanitizeOneLineIntro } from "@/lib/host-defaults";
 import { INITIAL_SCHEDULES } from "@/lib/schedule-sample";
 import { STORAGE_KEYS } from "@/lib/constants";
 
@@ -33,6 +35,64 @@ export function loadProperties(): Property[] {
 export function saveProperties(properties: Property[]) {
   if (!isBrowser()) return;
   localStorage.setItem(STORAGE_KEYS.properties, JSON.stringify(properties));
+}
+
+export function loadUserInfo(): UserInfo | null {
+  if (!isBrowser()) return null;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.userInfo);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<UserInfo>;
+    if (!parsed.name) return null;
+    const role: AppMode =
+      parsed.role === "host" || parsed.role === "owner" ? parsed.role : "guest";
+    return {
+      name: parsed.name,
+      role,
+      phone: parsed.phone ?? "",
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function saveUserInfo(info: UserInfo) {
+  if (!isBrowser()) return;
+  localStorage.setItem(STORAGE_KEYS.userInfo, JSON.stringify(info));
+}
+
+export function loadAuthUser(): AuthUser | null {
+  if (!isBrowser()) return null;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.authUser);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<AuthUser>;
+    if (!parsed.uid || !parsed.provider) return null;
+    return {
+      uid: parsed.uid,
+      provider: parsed.provider,
+      name: parsed.name ?? "",
+      email: parsed.email ?? "",
+      photoURL: parsed.photoURL ?? "",
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function saveAuthUser(user: AuthUser) {
+  if (!isBrowser()) return;
+  localStorage.setItem(STORAGE_KEYS.authUser, JSON.stringify(user));
+}
+
+export function clearAuthUser() {
+  if (!isBrowser()) return;
+  localStorage.removeItem(STORAGE_KEYS.authUser);
+}
+
+export function clearUserInfo() {
+  if (!isBrowser()) return;
+  localStorage.removeItem(STORAGE_KEYS.userInfo);
 }
 
 export function loadAppMode(): AppMode {
@@ -101,9 +161,15 @@ export function loadBookings(): AppliedBooking[] {
     const parsed = JSON.parse(raw) as AppliedBooking[];
     return parsed.map((b, index) => ({
       ...b,
+      id: b.id ?? createApplicationId(),
+      applicantId: b.applicantId ?? `legacy-applicant-${index}`,
       propertyId: b.propertyId ?? "",
       participantName: b.participantName ?? "OOO",
-      participantProfile: b.participantProfile ?? { ...BLANK_PROFILE },
+      participantPhone: b.participantPhone ?? "-",
+      participantProfile: {
+        ...BLANK_PROFILE,
+        ...b.participantProfile,
+      },
       status: "applied" as const,
       listingType: b.listingType ?? "매매",
       listingPrice: b.listingPrice ?? "23억",
@@ -145,6 +211,12 @@ export function loadRegisteredProperties(): RegisteredProperty[] {
     return parsed.map((p) => ({
       ...p,
       oneLineIntro: p.oneLineIntro ?? DEFAULT_ONE_LINE_INTRO,
+      kaptCode: p.kaptCode ?? "",
+      subwayStation: p.subwayStation ?? "",
+      useApprovalDate: p.useApprovalDate ?? "",
+      tourComponents: p.tourComponents ?? [],
+      creatorId: p.creatorId ?? "",
+      creatorName: p.creatorName ?? "",
     }));
   } catch {
     return [];
@@ -164,7 +236,11 @@ export function loadHostGuideTemplates(): HostGuideTemplates {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.hostGuideTemplates);
     if (!raw) return { ...DEFAULT_HOST_GUIDE };
-    return { ...DEFAULT_HOST_GUIDE, ...JSON.parse(raw) } as HostGuideTemplates;
+    const merged = { ...DEFAULT_HOST_GUIDE, ...JSON.parse(raw) } as HostGuideTemplates;
+    return {
+      ...merged,
+      meetingPlace: sanitizeMeetingPlace(merged.meetingPlace),
+    };
   } catch {
     return { ...DEFAULT_HOST_GUIDE };
   }
@@ -186,7 +262,11 @@ export function loadHostRegistrationDraft(): HostRegistrationDraft | null {
     const parsed = JSON.parse(raw) as HostRegistrationDraft;
     return {
       ...parsed,
-      oneLineIntro: parsed.oneLineIntro ?? DEFAULT_ONE_LINE_INTRO,
+      oneLineIntro: sanitizeOneLineIntro(parsed.oneLineIntro ?? DEFAULT_ONE_LINE_INTRO),
+      guideDetail: {
+        ...parsed.guideDetail,
+        meetingPlace: sanitizeMeetingPlace(parsed.guideDetail?.meetingPlace ?? ""),
+      },
     };
   } catch {
     return null;
@@ -291,4 +371,42 @@ export function saveApplicationSurveyCompleted(completed: boolean) {
     STORAGE_KEYS.applicationSurveyCompleted,
     String(completed),
   );
+}
+
+type GuestHiddenMap = Record<string, string[]>;
+
+function loadGuestHiddenMap(): GuestHiddenMap {
+  if (!isBrowser()) return {};
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.guestHiddenProperties);
+    if (!raw) return {};
+    return JSON.parse(raw) as GuestHiddenMap;
+  } catch {
+    return {};
+  }
+}
+
+function saveGuestHiddenMap(map: GuestHiddenMap) {
+  if (!isBrowser()) return;
+  localStorage.setItem(STORAGE_KEYS.guestHiddenProperties, JSON.stringify(map));
+}
+
+/** 미래주민 개인 ID별 메인에서 숨긴 단지 목록 */
+export function loadGuestHiddenPropertyIds(guestUserKey: string): string[] {
+  if (!guestUserKey) return [];
+  return loadGuestHiddenMap()[guestUserKey] ?? [];
+}
+
+export function saveGuestHiddenPropertyIds(
+  guestUserKey: string,
+  propertyIds: string[],
+) {
+  if (!guestUserKey) return;
+  const map = loadGuestHiddenMap();
+  if (propertyIds.length === 0) {
+    delete map[guestUserKey];
+  } else {
+    map[guestUserKey] = propertyIds;
+  }
+  saveGuestHiddenMap(map);
 }

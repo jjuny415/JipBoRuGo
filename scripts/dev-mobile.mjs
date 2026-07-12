@@ -1,5 +1,39 @@
 import { networkInterfaces } from "node:os";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+
+const isWin = process.platform === "win32";
+
+/** 지정 포트를 점유 중인 좀비 프로세스를 정리 (시작 전 EADDRINUSE 예방) */
+function freePort(targetPort) {
+  try {
+    if (isWin) {
+      const res = spawnSync("netstat", ["-ano"], { encoding: "utf8" });
+      const pids = new Set();
+      for (const line of (res.stdout ?? "").split("\n")) {
+        if (line.includes("LISTENING") && line.includes(`:${targetPort} `)) {
+          const pid = line.trim().split(/\s+/).pop();
+          if (pid && pid !== "0") pids.add(pid);
+        }
+      }
+      for (const pid of pids) {
+        console.log(`  · 포트 ${targetPort} 점유 프로세스(PID ${pid}) 정리`);
+        spawnSync("taskkill", ["/F", "/T", "/PID", pid]);
+      }
+    } else {
+      const res = spawnSync("lsof", ["-ti", `tcp:${targetPort}`], {
+        encoding: "utf8",
+      });
+      for (const pid of (res.stdout ?? "").split("\n").map((s) => s.trim())) {
+        if (pid) {
+          console.log(`  · 포트 ${targetPort} 점유 프로세스(PID ${pid}) 정리`);
+          spawnSync("kill", ["-9", pid]);
+        }
+      }
+    }
+  } catch {
+    // 정리 실패해도 dev 서버 시작은 계속 시도
+  }
+}
 
 /** Wi-Fi/LAN IPv4 주소 수집 (내부 루프백 제외) */
 function getLanIps() {
@@ -17,6 +51,9 @@ function getLanIps() {
 const lanIps = getLanIps();
 const port = process.env.PORT ?? "3000";
 
+// 이전에 비정상 종료로 남은 좀비 dev 서버 정리
+freePort(port);
+
 console.log("");
 console.log("집보러GO dev 서버 — 모바일 접속 주소:");
 if (lanIps.length === 0) {
@@ -30,7 +67,7 @@ console.log(`  http://localhost:${port}  (PC 로컬)`);
 console.log("");
 
 const child = spawn(
-  process.platform === "win32" ? "npx.cmd" : "npx",
+  isWin ? "npx.cmd" : "npx",
   ["next", "dev", "-H", "0.0.0.0", "-p", port],
   {
     stdio: "inherit",
@@ -38,8 +75,32 @@ const child = spawn(
       ...process.env,
       ALLOWED_DEV_ORIGINS: lanIps.join(","),
     },
-    shell: process.platform === "win32",
+    shell: isWin,
   },
 );
+
+/** 부모가 죽을 때 자식(next dev) 트리까지 확실히 종료 → 좀비 방지 */
+let killed = false;
+function killChildTree() {
+  if (killed || child.pid == null) return;
+  killed = true;
+  try {
+    if (isWin) {
+      spawnSync("taskkill", ["/F", "/T", "/PID", String(child.pid)]);
+    } else {
+      child.kill("SIGTERM");
+    }
+  } catch {
+    // 무시
+  }
+}
+
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"]) {
+  process.on(signal, () => {
+    killChildTree();
+    process.exit(0);
+  });
+}
+process.on("exit", killChildTree);
 
 child.on("exit", (code) => process.exit(code ?? 0));

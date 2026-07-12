@@ -6,6 +6,7 @@
   --primary: #e91e63;
   --sky-accent: #add8e6;
   --sky-soft: #e8f4fc;
+  --soft-black: color-mix(in srgb, #000000 95%, #808080 5%);
 }
 
 @theme inline {
@@ -14,6 +15,7 @@
   --color-primary: var(--primary);
   --color-sky-accent: var(--sky-accent);
   --color-sky-soft: var(--sky-soft);
+  --color-soft-black: var(--soft-black);
   --font-sans: var(--font-noto-sans-kr), system-ui, sans-serif;
 }
 

@@ -4,6 +4,7 @@ import type { Metadata, Viewport } from "next";
 import { Noto_Sans_KR } from "next/font/google";
 import { AppProvider } from "@/components/providers/AppProvider";
 import { ApplicationProvider } from "@/components/providers/ApplicationProvider";
+import { OnboardingGate } from "@/components/onboarding/OnboardingGate";
 import "./globals.css";
 
 const notoSansKr = Noto_Sans_KR({
@@ -15,7 +16,7 @@ const notoSansKr = Noto_Sans_KR({
 
 export const metadata: Metadata = {
   title: "집보러GO",
-  description: "주거 임장 플랫폼 — 호스트와 참여자가 함께하는 임장 경험",
+  description: "주거 임장 플랫폼 — 동네가이드와 참여자가 함께하는 임장 경험",
   applicationName: "집보러GO",
   appleWebApp: {
     capable: true,
@@ -43,7 +44,9 @@ export default function RootLayout({
     <html lang="ko" className={`${notoSansKr.variable} h-full`}>
       <body className="min-h-full bg-white antialiased">
         <AppProvider>
-          <ApplicationProvider>{children}</ApplicationProvider>
+          <ApplicationProvider>
+            <OnboardingGate>{children}</OnboardingGate>
+          </ApplicationProvider>
         </AppProvider>
       </body>
     </html>

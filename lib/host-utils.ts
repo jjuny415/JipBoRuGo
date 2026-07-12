@@ -8,6 +8,15 @@ export function toMinutes(hour: number, minute: number) {
   return hour * 60 + minute;
 }
 
+/** "2026-05-30 토요일" → { date: "05월 30일", day: "토요일" } */
+export function splitScheduleDate(dateLabel: string) {
+  const [datePart = "", ...rest] = dateLabel.trim().split(/\s+/);
+  const day = rest.join(" ");
+  const matched = datePart.match(/(\d{4})-(\d{2})-(\d{2})/);
+  const date = matched ? `${matched[2]}월 ${matched[3]}일` : datePart;
+  return { date, day };
+}
+
 export function formatTime12(hour: number, minute: number) {
   const period = hour >= 12 ? "PM" : "AM";
   const h = hour % 12 === 0 ? 12 : hour % 12;
@@ -62,12 +71,35 @@ export function registeredToGuestSchedules(
   );
 }
 
-export function getGuestVisibleProperties(properties: RegisteredProperty[]) {
-  return properties;
+export function getGuestVisibleProperties(
+  properties: RegisteredProperty[],
+  hiddenPropertyIds: string[] = [],
+) {
+  if (hiddenPropertyIds.length === 0) return properties;
+  const hidden = new Set(hiddenPropertyIds);
+  return properties.filter((property) => !hidden.has(property.id));
 }
 
 export function countPendingSchedules(property: RegisteredProperty) {
   return property.schedules.filter((s) => s.status === "pending").length;
+}
+
+/** 투어 플랜 스팟을 투어코스 문구로 변환 */
+export function formatTourCourse(components: string[]) {
+  if (components.length === 0) return "";
+  return components.join(" → ");
+}
+
+export function getTourCourseDisplay(
+  property: Pick<
+    RegisteredProperty,
+    "tourComponents" | "isTourUnitPrivate" | "tourUnit"
+  >,
+) {
+  const fromPlan = formatTourCourse(property.tourComponents ?? []);
+  if (fromPlan) return fromPlan;
+  if (property.isTourUnitPrivate) return "비공개";
+  return property.tourUnit || "-";
 }
 
 export function buildListingMeta(property: RegisteredProperty) {
@@ -76,9 +108,7 @@ export function buildListingMeta(property: RegisteredProperty) {
     agencyMatch?.[0] ??
     property.tourMateLabel.split("/")[0]?.trim() ??
     "임장메이트";
-  const unitSummary = property.isTourUnitPrivate
-    ? "비공개"
-    : property.tourUnit || "302동 14층/20층";
+  const unitSummary = getTourCourseDisplay(property);
 
   return {
     listingType: "매매",
@@ -101,7 +131,7 @@ export function getCompletedHostSchedules(
         scheduleId: s.id,
         dateLabel: s.dateLabel,
         timeRange: s.timeRange,
-        tourUnit: property.isTourUnitPrivate ? "비공개" : property.tourUnit,
+        tourUnit: getTourCourseDisplay(property),
         tourMateLabel: property.tourMateLabel,
         guestCount: s.enrolledCount,
         completedAt: s.completedAt ?? "",

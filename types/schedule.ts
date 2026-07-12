@@ -23,7 +23,10 @@ export type GuestBookingStatus = "pending" | "confirmed" | "completed";
 
 /** 게스트 신청(결제 완료) — 호스트 Layout-7.3에서 프로필 조회 */
 export interface AppliedBooking {
+  /** 신청 건별 고유 ID */
   id: string;
+  /** 미래주민 계정 ID — `${provider}:${uid}` */
+  applicantId: string;
   scheduleId: string;
   propertyId: string;
   apartmentName: string;
@@ -31,6 +34,9 @@ export interface AppliedBooking {
   timeRange: string;
   tourMateLabel: string;
   participantName: string;
+  /** 신청 시점 연락처 스냅샷 */
+  participantPhone: string;
+  /** 신청 시점 프로필 스냅샷 */
   participantProfile: ParticipantProfile;
   status: "applied";
   appliedAt: string;

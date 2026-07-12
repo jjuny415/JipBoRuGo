@@ -1,6 +1,6 @@
 "use client";
 
-// Page: Layout-3~9 — AppContext (게스트·호스트·오너 3모드)
+// Page: Layout-3~9 — AppContext (미래주민·호스트·오너 3모드)
 
 import {
   createContext,
@@ -10,49 +10,69 @@ import {
   useMemo,
   useState,
 } from "react";
-import { DEFAULT_PARTICIPANT_NAME } from "@/lib/constants";
-import { SAMPLE_MAPO_PROPERTY } from "@/lib/sample-data";
+import { DEFAULT_PARTICIPANT_NAME, DEFAULT_PHONE } from "@/lib/constants";
 import {
+  clearAuthUser,
+  clearUserInfo,
   loadAppMode,
+  loadAuthUser,
   loadProfilePhoto,
-  loadProperties,
+  loadUserInfo,
   saveAppMode,
+  saveAuthUser,
   saveProfilePhoto,
-  saveProperties,
+  saveUserInfo,
 } from "@/lib/storage";
-import type { Property } from "@/types/property";
-import type { AppMode, UserRole } from "@/types/user";
+import { signOutFirebase } from "@/lib/auth-google";
+import type { AppMode, UserInfo, UserRole } from "@/types/user";
+import type { AuthUser } from "@/types/auth";
 
 interface AppContextValue {
   displayName: string;
+  phone: string;
+  userInfo: UserInfo | null;
+  authUser: AuthUser | null;
+  isAuthenticated: boolean;
+  isOnboarded: boolean;
   profilePhotoUrl: string | null;
   appMode: AppMode;
   isHostMode: boolean;
   isOwnerMode: boolean;
   isGuestMode: boolean;
   role: UserRole;
-  properties: Property[];
   isHydrated: boolean;
+  signIn: (user: AuthUser) => void;
+  signOut: () => void;
+  completeOnboarding: (info: UserInfo) => void;
+  updateUserPhone: (phone: string) => void;
+  resetUserInfo: () => void;
   setAppMode: (mode: AppMode) => void;
   setHostMode: (value: boolean) => void;
   setProfilePhotoUrl: (url: string | null) => void;
-  addSampleProperty: () => void;
-  removeProperty: (id: string) => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [appMode, setAppModeState] = useState<AppMode>("guest");
-  const [properties, setProperties] = useState<Property[]>([]);
+  const [userInfo, setUserInfo] = useState<UserInfo | null>(null);
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [profilePhotoUrl, setProfilePhotoUrlState] = useState<string | null>(
     null,
   );
   const [isHydrated, setIsHydrated] = useState(false);
 
+  // 앱 첫 렌더링 시 localStorage에서 인증/온보딩 정보를 불러와 자동 로그인 처리
   useEffect(() => {
-    setAppModeState(loadAppMode());
-    setProperties(loadProperties());
+    setAuthUser(loadAuthUser());
+    const storedUserInfo = loadUserInfo();
+    if (storedUserInfo) {
+      setUserInfo(storedUserInfo);
+      // 저장된 기본 역할에 맞는 모드로 자동 진입
+      setAppModeState(storedUserInfo.role);
+    } else {
+      setAppModeState(loadAppMode());
+    }
     setProfilePhotoUrlState(loadProfilePhoto());
     setIsHydrated(true);
   }, []);
@@ -69,21 +89,38 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [setAppMode],
   );
 
-  const addSampleProperty = useCallback(() => {
-    setProperties((prev) => {
-      const exists = prev.some((p) => p.id === SAMPLE_MAPO_PROPERTY.id);
-      const next = exists ? prev : [...prev, SAMPLE_MAPO_PROPERTY];
-      saveProperties(next);
+  const signIn = useCallback((user: AuthUser) => {
+    saveAuthUser(user);
+    setAuthUser(user);
+  }, []);
+
+  const signOut = useCallback(() => {
+    void signOutFirebase();
+    clearAuthUser();
+    setAuthUser(null);
+  }, []);
+
+  const completeOnboarding = useCallback(
+    (info: UserInfo) => {
+      saveUserInfo(info);
+      setUserInfo(info);
+      setAppMode(info.role);
+    },
+    [setAppMode],
+  );
+
+  const updateUserPhone = useCallback((phone: string) => {
+    setUserInfo((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev, phone: phone.trim() };
+      saveUserInfo(next);
       return next;
     });
   }, []);
 
-  const removeProperty = useCallback((id: string) => {
-    setProperties((prev) => {
-      const next = prev.filter((p) => p.id !== id);
-      saveProperties(next);
-      return next;
-    });
+  const resetUserInfo = useCallback(() => {
+    clearUserInfo();
+    setUserInfo(null);
   }, []);
 
   const setProfilePhotoUrl = useCallback((url: string | null) => {
@@ -100,35 +137,49 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo(
     () => ({
-      displayName: DEFAULT_PARTICIPANT_NAME,
+      displayName:
+        userInfo?.name?.trim() ||
+        authUser?.name?.trim() ||
+        DEFAULT_PARTICIPANT_NAME,
+      phone: userInfo?.phone?.trim() || DEFAULT_PHONE,
+      userInfo,
+      authUser,
+      isAuthenticated: authUser !== null,
+      isOnboarded: userInfo !== null,
       profilePhotoUrl,
       appMode,
       isHostMode,
       isOwnerMode,
       isGuestMode,
       role,
-      properties,
       isHydrated,
+      signIn,
+      signOut,
+      completeOnboarding,
+      updateUserPhone,
+      resetUserInfo,
       setAppMode,
       setHostMode,
       setProfilePhotoUrl,
-      addSampleProperty,
-      removeProperty,
     }),
     [
+      userInfo,
+      authUser,
       profilePhotoUrl,
       appMode,
       isHostMode,
       isOwnerMode,
       isGuestMode,
       role,
-      properties,
       isHydrated,
+      signIn,
+      signOut,
+      completeOnboarding,
+      updateUserPhone,
+      resetUserInfo,
       setAppMode,
       setHostMode,
       setProfilePhotoUrl,
-      addSampleProperty,
-      removeProperty,
     ],
   );
 

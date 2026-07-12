@@ -6,39 +6,57 @@ import { useState } from "react";
 import { useApp } from "@/components/providers/AppProvider";
 import { useApplication } from "@/components/providers/ApplicationProvider";
 import { ProfilePhotoAvatar } from "@/components/mypage/ProfilePhotoAvatar";
+import { LogoutButton } from "@/components/mypage/LogoutButton";
 import { DEFAULT_PHONE } from "@/lib/constants";
 import type { ProfileField } from "@/types/application";
 
+type GuestProfileField = "phone" | "currentResidence" | "targetResidence";
+
 const PROFILE_ROWS: {
   label: string;
-  key: ProfileField | "phone";
+  key: GuestProfileField;
 }[] = [
-  { label: "Phone", key: "phone" },
-  { label: "Imjang Purpose", key: "purpose" },
-  { label: "Housing Type", key: "housingType" },
-  { label: "Age Group", key: "ageGroup" },
-  { label: "Income Level", key: "incomeLevel" },
+  { label: "연락처", key: "phone" },
+  { label: "현 거주지", key: "currentResidence" },
+  { label: "목표 거주지", key: "targetResidence" },
 ];
 
 export function GuestProfileSection() {
-  const { displayName } = useApp();
+  const { displayName, phone, updateUserPhone } = useApp();
   const { profile, setProfileField, appliedBookings, reviews } =
     useApplication();
-  const [editingField, setEditingField] = useState<ProfileField | null>(null);
+  const [editingField, setEditingField] = useState<GuestProfileField | null>(
+    null,
+  );
   const [draft, setDraft] = useState("");
 
   const tourCount = appliedBookings.length;
   const reviewCount = reviews.length;
   const mannerScore = reviewCount > 0 ? "4.5" : "5.0";
 
-  const startEdit = (key: ProfileField) => {
+  const getDisplayValue = (key: GuestProfileField) => {
+    if (key === "phone") {
+      return phone && phone !== DEFAULT_PHONE ? phone : "-";
+    }
+    const value = profile[key as ProfileField];
+    return value === "-" ? "-" : value;
+  };
+
+  const startEdit = (key: GuestProfileField) => {
     setEditingField(key);
-    setDraft(profile[key] === "-" ? "" : profile[key]);
+    const current = getDisplayValue(key);
+    setDraft(current === "-" ? "" : current);
   };
 
   const saveEdit = () => {
-    if (editingField && draft.trim()) {
-      setProfileField(editingField, draft.trim());
+    if (!editingField || !draft.trim()) {
+      setEditingField(null);
+      return;
+    }
+    if (editingField === "phone") {
+      updateUserPhone(draft.trim());
+    } else {
+      setProfileField(editingField as ProfileField, draft.trim());
     }
     setEditingField(null);
   };
@@ -84,14 +102,13 @@ export function GuestProfileSection() {
 
       <ul className="divide-y divide-sky-100 border-t border-sky-100">
         {PROFILE_ROWS.map((row) => {
-          const isPhone = row.key === "phone";
-          const value = isPhone ? DEFAULT_PHONE : profile[row.key as ProfileField];
+          const value = getDisplayValue(row.key);
 
           return (
             <li key={row.key}>
               {editingField === row.key ? (
                 <div className="flex items-center gap-2 py-3">
-                  <span className="w-28 shrink-0 text-sm font-semibold text-primary">
+                  <span className="w-24 shrink-0 text-sm font-semibold text-primary">
                     {row.label}
                   </span>
                   <input
@@ -111,15 +128,13 @@ export function GuestProfileSection() {
               ) : (
                 <button
                   type="button"
-                  onClick={() =>
-                    !isPhone && startEdit(row.key as ProfileField)
-                  }
+                  onClick={() => startEdit(row.key)}
                   className="flex w-full items-center justify-between gap-4 py-3 text-sm font-semibold text-primary"
                 >
                   <span>{row.label}</span>
                   <span className="flex items-center gap-1 text-right text-primary/80">
                     {value}
-                    {!isPhone ? <span className="text-gray-300">›</span> : null}
+                    <span className="text-gray-300">›</span>
                   </span>
                 </button>
               )}
@@ -127,6 +142,8 @@ export function GuestProfileSection() {
           );
         })}
       </ul>
+
+      <LogoutButton />
     </div>
   );
 }

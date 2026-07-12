@@ -1,6 +1,6 @@
 // Page: Layout-7.1~7.3 — 호스트 매물·일정 데이터 모델
 
-/** Layout-7.1.3에서 입력하는 5가지 상세 안내 */
+/** 호스트 가이드 상세 안내 필드 */
 export interface HostGuideDetail {
   transportationParking: string;
   meetingPlace: string;
@@ -34,6 +34,10 @@ export interface HostPropertySchedule {
 /** 호스트가 등록 완료한 매물 (게스트 Layout-4·마이페이지와 연동) */
 export interface RegisteredProperty {
   id: string;
+  /** 생성자 고유 키 — `${provider}:${uid}` */
+  creatorId: string;
+  /** 생성자 표시명 */
+  creatorName: string;
   name: string;
   address: string;
   district: string;
@@ -44,9 +48,17 @@ export interface RegisteredProperty {
   buildingCoverageRatio: number;
   tourUnit: string;
   isTourUnitPrivate: boolean;
+  /** Layout-7.1.1 Section 3 — 투어 플랜 (순서 유지) */
+  tourComponents: string[];
   tourMateLabel: string;
   /** Layout-7.1.1 Section 5 — 한 줄 소개 */
   oneLineIntro: string;
+  /** Layout-7.1.1 Section 2 — 공공 API 단지코드 */
+  kaptCode: string;
+  /** Layout-7.1.1 Section 2 — 지하철역명 (공공 API) */
+  subwayStation: string;
+  /** Layout-7.1.1 Section 2 — 사용승인일 YYYYMMDD (공공 API) */
+  useApprovalDate: string;
   imageUrl: string;
   photoUrl?: string;
   guideDetail: HostGuideDetail;
@@ -54,7 +66,7 @@ export interface RegisteredProperty {
   createdAt: string;
 }
 
-/** 등록 플로우(7.1.1 → 7.1.2 → 7.1.3) 임시 저장 */
+/** 등록 플로우(7.1.1 → 7.1.2) 임시 저장 */
 export interface HostRegistrationDraft {
   photoUrl?: string;
   searchQuery: string;
@@ -70,6 +82,11 @@ export interface HostRegistrationDraft {
   isTourUnitPrivate: boolean;
   tourMateLabel: string;
   oneLineIntro: string;
+  /** Layout-7.1.1 Section 3 — 선택한 투어 구성 컴포넌트 */
+  tourComponents: string[];
+  kaptCode: string;
+  subwayStation: string;
+  useApprovalDate: string;
   imageUrl: string;
   pendingSchedules: Omit<
     HostPropertySchedule,

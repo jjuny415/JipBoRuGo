@@ -25,6 +25,7 @@ function hasHostDraftProgress(draft: HostRegistrationDraft) {
     Boolean(draft.name.trim()) ||
     Boolean(draft.searchQuery.trim()) ||
     Boolean(draft.tourUnit.trim()) ||
+    draft.tourComponents.length > 0 ||
     draft.pendingSchedules.length > 0
   );
 }
@@ -44,7 +45,6 @@ function isHostInputPath(pathname: string) {
   return (
     pathname === ROUTES.hostAdd ||
     pathname === ROUTES.hostAddTime ||
-    pathname === ROUTES.hostAddDetail ||
     pathname.startsWith(`${ROUTES.hostAdd}/`)
   );
 }
@@ -62,7 +62,6 @@ export function shouldConfirmLeaveInputFlow(
   }
 
   if (isHostInputPath(pathname)) {
-    if (pathname === ROUTES.hostAddDetail) return true;
     if (pathname === ROUTES.hostAddTime) {
       return draft.pendingSchedules.length > 0;
     }

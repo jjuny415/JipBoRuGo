@@ -2,17 +2,46 @@
 
 // Page: Layout-7.1.2 (Host Mode — List Adding-Time Set)
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { useApplication } from "@/components/providers/ApplicationProvider";
 import { HostFormShell } from "@/components/host/HostFormShell";
-import { formatTime12, formatTimeRange } from "@/lib/host-utils";
+import { TourDateCalendar } from "@/components/host/add/TourDateCalendar";
+import { formatTourDateLabel } from "@/lib/calendar";
+import { formatTimeRange } from "@/lib/host-utils";
+import { sanitizeMeetingPlace } from "@/lib/host-defaults";
 import { ROUTES } from "@/lib/constants";
 import { toPath } from "@/lib/paths";
+import {
+  hostActiveTab,
+  hostInactiveTab,
+  hostInput,
+  hostSecondaryBtn,
+  hostSoftPanelPadded,
+} from "@/lib/host-ui";
 
-const HOURS = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
-const MINUTES = [0, 15, 30, 45];
+const HOUR_VALUES = Array.from({ length: 12 }, (_, i) => i + 1); // 1~12
+const MINUTE_VALUES = Array.from({ length: 60 }, (_, i) => i); // 0~59
+
+type Period = "AM" | "PM";
+
+function to24Hour(hour12: number, period: Period) {
+  const base = hour12 % 12; // 12 -> 0
+  return period === "PM" ? base + 12 : base;
+}
+
+function to12Hour(hour24: number) {
+  return hour24 % 12 === 0 ? 12 : hour24 % 12;
+}
+
+function addOneHour(hour: number, minute: number) {
+  const total = hour * 60 + minute + 60;
+  if (total >= 24 * 60) {
+    return { hour: 23, minute: 59 };
+  }
+  return { hour: Math.floor(total / 60), minute: total % 60 };
+}
 
 export function HostAddTimePage() {
   const router = useRouter();
@@ -26,18 +55,65 @@ export function HostAddTimePage() {
     removeDraftTimeSlot,
     addSchedulesToProperty,
     getPropertyById,
+    updateDraftGuideField,
   } = useApplication();
 
   const [startHour, setStartHour] = useState(11);
   const [startMinute, setStartMinute] = useState(30);
   const [endHour, setEndHour] = useState(12);
   const [endMinute, setEndMinute] = useState(30);
+  const [editingTarget, setEditingTarget] = useState<"start" | "end">("start");
+  const [selectedDate, setSelectedDate] = useState(() => startOfToday());
+  const [viewYear, setViewYear] = useState(() => new Date().getFullYear());
+  const [viewMonth, setViewMonth] = useState(() => new Date().getMonth());
+
+  useEffect(() => {
+    const current = registrationDraft.guideDetail.meetingPlace;
+    const sanitized = sanitizeMeetingPlace(current);
+    if (sanitized !== current) {
+      updateDraftGuideField("meetingPlace", sanitized);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 진입 시 예시 문구 1회 정리
+  }, []);
 
   const existingProperty = propertyId ? getPropertyById(propertyId) : undefined;
   const draftSlots = registrationDraft.pendingSchedules;
   const displaySlots = isExistingProperty
     ? (existingProperty?.schedules ?? [])
     : draftSlots;
+
+  const isStart = editingTarget === "start";
+  const activeHour = isStart ? startHour : endHour;
+  const activeMinute = isStart ? startMinute : endMinute;
+  const activePeriod: Period = activeHour >= 12 ? "PM" : "AM";
+  const activeHour12 = to12Hour(activeHour);
+
+  const setActiveHour = (next: number) => {
+    if (isStart) {
+      const end = addOneHour(next, startMinute);
+      setStartHour(next);
+      setEndHour(end.hour);
+      setEndMinute(end.minute);
+      return;
+    }
+    setEndHour(next);
+  };
+
+  const setActiveMinute = (next: number) => {
+    if (isStart) {
+      const end = addOneHour(startHour, next);
+      setStartMinute(next);
+      setEndHour(end.hour);
+      setEndMinute(end.minute);
+      return;
+    }
+    setEndMinute(next);
+  };
+
+  const handleHour12Change = (hour12: number) =>
+    setActiveHour(to24Hour(hour12, activePeriod));
+  const handlePeriodChange = (period: Period) =>
+    setActiveHour(to24Hour(activeHour12, period));
 
   const handleAddTime = () => {
     const startTotal = startHour * 60 + startMinute;
@@ -47,15 +123,10 @@ export function HostAddTimePage() {
       return;
     }
 
-    const dateLabel = "2026-05-30 토요일";
+    const dateLabel = formatTourDateLabel(selectedDate);
     const slot = {
       dateLabel,
-      timeRange: formatTimeRange(
-        startHour,
-        startMinute,
-        endHour,
-        endMinute,
-      ),
+      timeRange: formatTimeRange(startHour, startMinute, endHour, endMinute),
       startHour,
       startMinute,
       endHour,
@@ -97,43 +168,73 @@ export function HostAddTimePage() {
 
   return (
     <HostFormShell title="임장 시간/장소 설정" closeHref={closeHref}>
-      <p className="mb-4 text-center text-sm font-semibold text-primary">
-        시작 시간{" "}
-        <span className="text-gray-900">
-          {formatTime12(startHour, startMinute)}
-        </span>
-        {" → "}
-        종료 시간{" "}
-        <span className="text-sky-500">
-          {formatTime12(endHour, endMinute)}
-        </span>
-      </p>
+      <TourDateCalendar
+        selectedDate={selectedDate}
+        viewYear={viewYear}
+        viewMonth={viewMonth}
+        onSelectDate={setSelectedDate}
+        onViewMonthChange={(year, month) => {
+          setViewYear(year);
+          setViewMonth(month);
+        }}
+      />
 
-      <div className="mb-4 flex justify-center gap-4 overflow-x-auto">
+      <div className="mb-3 grid grid-cols-2 gap-2" data-section="2">
+        {(["start", "end"] as const).map((target) => {
+          const active = editingTarget === target;
+          return (
+            <button
+              key={target}
+              type="button"
+              onClick={() => setEditingTarget(target)}
+              className={[
+                "rounded-xl py-2 text-sm transition-colors",
+                active ? hostActiveTab : hostInactiveTab,
+              ].join(" ")}
+            >
+              {target === "start" ? "시작 시간" : "종료 시간"}
+            </button>
+          );
+        })}
+      </div>
+
+      <div
+        className="mb-4 flex items-stretch justify-center gap-2 rounded-2xl border border-primary/10 bg-gradient-to-b from-sky-soft/60 to-white px-3 py-2"
+        data-section="2"
+      >
+        <div className="mr-1 flex flex-row items-center gap-2">
+          {(["AM", "PM"] as const).map((period) => {
+            const active = activePeriod === period;
+            return (
+              <button
+                key={period}
+                type="button"
+                onClick={() => handlePeriodChange(period)}
+                className={[
+                  "rounded-lg px-3 py-2 text-sm transition-colors",
+                  active ? hostActiveTab : hostInactiveTab,
+                ].join(" ")}
+              >
+                {period}
+              </button>
+            );
+          })}
+        </div>
         <TimeWheel
-          label="시"
-          values={HOURS}
-          selected={startHour}
-          onChange={setStartHour}
+          key={`${editingTarget}-hour`}
+          values={HOUR_VALUES}
+          selected={activeHour12}
+          onChange={handleHour12Change}
         />
+        <span className="flex items-center text-2xl font-bold text-gray-400">
+          :
+        </span>
         <TimeWheel
-          label="분"
-          values={MINUTES}
-          selected={startMinute}
-          onChange={setStartMinute}
-        />
-        <span className="self-center text-gray-400">~</span>
-        <TimeWheel
-          label="시"
-          values={HOURS}
-          selected={endHour}
-          onChange={setEndHour}
-        />
-        <TimeWheel
-          label="분"
-          values={MINUTES}
-          selected={endMinute}
-          onChange={setEndMinute}
+          key={`${editingTarget}-minute`}
+          values={MINUTE_VALUES}
+          selected={activeMinute}
+          onChange={setActiveMinute}
+          pad
         />
       </div>
 
@@ -141,7 +242,7 @@ export function HostAddTimePage() {
         type="button"
         whileTap={{ scale: 0.98 }}
         onClick={handleAddTime}
-        className="mb-6 w-full rounded-xl bg-primary py-3 text-sm font-bold text-white"
+        className={`mb-6 w-full py-3 text-sm ${hostSecondaryBtn}`}
       >
         시간 추가하기
       </motion.button>
@@ -152,6 +253,7 @@ export function HostAddTimePage() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             className="mb-6 flex flex-wrap gap-2"
+            data-section="3"
           >
             {displaySlots.map((slot, index) => (
               <motion.li
@@ -163,7 +265,7 @@ export function HostAddTimePage() {
                 initial={{ opacity: 0, y: -20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ type: "spring", stiffness: 400, damping: 26 }}
-                className="rounded-lg border border-primary/50 bg-sky-50 px-3 py-2 text-[10px] font-semibold text-gray-800"
+                className="rounded-lg border border-primary/25 bg-sky-soft/50 px-3 py-2 text-[10px] font-semibold text-gray-800"
               >
                 <p>{slot.dateLabel}</p>
                 <p>{slot.timeRange}</p>
@@ -171,7 +273,7 @@ export function HostAddTimePage() {
                   <button
                     type="button"
                     onClick={() => removeDraftTimeSlot(index)}
-                    className="mt-1 text-primary underline"
+                    className="mt-1 text-gray-600 underline"
                   >
                     삭제
                   </button>
@@ -182,18 +284,24 @@ export function HostAddTimePage() {
         ) : null}
       </AnimatePresence>
 
-      <button
-        type="button"
-        className="mb-6 flex w-full items-center justify-between rounded-xl border border-primary/40 bg-white px-4 py-3 text-sm font-semibold text-primary"
-      >
-        <span>
-          미팅 장소 :{" "}
-          {registrationDraft.guideDetail.meetingPlace.includes("다온")
-            ? "다온부동산 사무실"
-            : registrationDraft.guideDetail.meetingPlace}
-        </span>
-        <span aria-hidden>&gt;</span>
-      </button>
+      <div className={`mb-6 ${hostSoftPanelPadded}`} data-section="4">
+        <label
+          className="mb-2 block text-sm font-extrabold text-primary"
+          htmlFor="meetingPlace"
+        >
+          미팅 장소
+        </label>
+        <input
+          id="meetingPlace"
+          type="text"
+          value={registrationDraft.guideDetail.meetingPlace}
+          onChange={(e) =>
+            updateDraftGuideField("meetingPlace", e.target.value)
+          }
+          placeholder="미팅 장소를 입력하세요"
+          className={hostInput}
+        />
+      </div>
 
       <button
         type="button"
@@ -206,36 +314,93 @@ export function HostAddTimePage() {
   );
 }
 
+function startOfToday() {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+}
+
+const ITEM_HEIGHT = 36; // px
+const VISIBLE_ROWS = 5;
+
 function TimeWheel({
-  label,
   values,
   selected,
   onChange,
+  pad = false,
 }: {
-  label: string;
   values: number[];
   selected: number;
   onChange: (v: number) => void;
+  pad?: boolean;
 }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const selectedIndex = Math.max(0, values.indexOf(selected));
+
+  // 마운트 시 선택 값으로 스크롤 위치 정렬 (key 로 start/end 전환 시 재마운트)
+  useEffect(() => {
+    const el = containerRef.current;
+    if (el) el.scrollTop = selectedIndex * ITEM_HEIGHT;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 마운트 시 1회만 정렬
+  }, []);
+
+  const handleScroll = () => {
+    const el = containerRef.current;
+    if (!el) return;
+    const index = Math.round(el.scrollTop / ITEM_HEIGHT);
+    const clamped = Math.max(0, Math.min(values.length - 1, index));
+    const next = values[clamped];
+    if (next !== selected) onChange(next);
+  };
+
+  const scrollToValue = (value: number) => {
+    const el = containerRef.current;
+    if (!el) return;
+    el.scrollTo({ top: values.indexOf(value) * ITEM_HEIGHT, behavior: "smooth" });
+  };
+
+  const padPx = ((VISIBLE_ROWS - 1) / 2) * ITEM_HEIGHT;
+
   return (
-    <div className="shrink-0 text-center">
-      <p className="mb-1 text-[10px] text-gray-500">{label}</p>
-      <div className="flex max-h-32 flex-col overflow-y-auto rounded-lg border border-gray-200 bg-gray-50">
-        {values.map((v) => (
-          <button
-            key={v}
-            type="button"
-            onClick={() => onChange(v)}
-            className={[
-              "px-3 py-1.5 text-sm",
-              selected === v
-                ? "bg-primary font-bold text-white"
-                : "text-gray-500",
-            ].join(" ")}
-          >
-            {v.toString().padStart(2, "0")}
-          </button>
-        ))}
+    <div
+      className="relative w-16"
+      style={{ height: VISIBLE_ROWS * ITEM_HEIGHT }}
+    >
+      {/* 중앙 선택 밴드 */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 rounded-lg bg-primary/10"
+        style={{ height: ITEM_HEIGHT }}
+      />
+      <div
+        ref={containerRef}
+        onScroll={handleScroll}
+        className="h-full snap-y snap-mandatory overflow-y-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        style={{ scrollPaddingTop: padPx, scrollPaddingBottom: padPx }}
+      >
+        <div style={{ height: padPx }} />
+        {values.map((value) => {
+          const distance = Math.abs(value - selected);
+          const tone =
+            distance === 0
+              ? "text-primary font-bold"
+              : distance === 1
+                ? "text-gray-400"
+                : distance === 2
+                  ? "text-gray-300"
+                  : "text-gray-200";
+          return (
+            <button
+              key={value}
+              type="button"
+              onClick={() => scrollToValue(value)}
+              className={`flex w-full snap-center items-center justify-center text-xl tabular-nums transition-colors ${tone}`}
+              style={{ height: ITEM_HEIGHT }}
+            >
+              {pad ? value.toString().padStart(2, "0") : value}
+            </button>
+          );
+        })}
+        <div style={{ height: padPx }} />
       </div>
     </div>
   );

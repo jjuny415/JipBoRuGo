@@ -30,7 +30,7 @@ export function ScheduleSection({ propertyId }: ScheduleSectionProps) {
 
       {schedules.length === 0 ? (
         <p className="rounded-xl border border-dashed border-sky-200 py-8 text-center text-sm text-gray-500">
-          호스트가 등록하기 전에는 신청 가능 임장 0건으로 표시됩니다.
+          동네가이드가 등록하기 전에는 신청 가능 임장 0건으로 표시됩니다.
         </p>
       ) : (
         <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
