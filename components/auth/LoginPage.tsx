@@ -14,6 +14,7 @@ import {
 } from "@/lib/naver";
 import { BrandHomeLink } from "@/components/layout/BrandHomeLink";
 import { APP_NAME } from "@/lib/constants";
+import { popBadge, popButtonGhost, popCard, popSpeech } from "@/lib/pop-ui";
 
 export function LoginPage() {
   const { signIn } = useApp();
@@ -52,63 +53,62 @@ export function LoginPage() {
   };
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col bg-white px-6 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-[max(2rem,env(safe-area-inset-top))]">
-      {/* 타이틀 영역 */}
+    <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col bg-gradient-to-b from-sky-soft via-background to-mint-soft px-6 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-[max(2rem,env(safe-area-inset-top))]">
       <div className="flex flex-1 flex-col items-center justify-center text-center">
         <BrandHomeLink className="flex-col gap-4" iconSize={72}>
-          <h1 className="text-4xl font-extrabold tracking-tight text-primary">
-            집보러
-            <span className="text-gray-900">GO</span>
+          <h1 className="font-display text-5xl brand-wordmark">
+            집보러GO
           </h1>
         </BrandHomeLink>
-        <p className="mt-4 text-sm text-gray-500">
-          동네가이드와 함께하는 임장, 지금 시작해요
-        </p>
+        <span className={`mt-5 ${popBadge}`}>동네 경험 · 투어</span>
+        <div className={`mt-5 w-full ${popSpeech}`}>
+          <p className="text-[15px] font-medium leading-relaxed text-soft-black">
+            내가 살고 싶은 그 동네,
+            <br />
+            동네 선배와 함께 놀러 가 보세요!
+          </p>
+        </div>
       </div>
 
-      {/* 하단 로그인 영역 */}
-      <div className="flex flex-col gap-3">
-        <p className="mb-1 text-center text-xs text-gray-400">
+      <div className={`flex flex-col gap-3 ${popCard} p-5`}>
+        <p className="mb-1 text-center text-[12px] font-semibold text-muted">
           간편하게 로그인하고 시작하기
         </p>
 
-        {/* 구글 */}
         <motion.button
           type="button"
           whileTap={{ scale: 0.98 }}
           onClick={handleGoogle}
           disabled={loading !== null}
-          className="flex items-center justify-center gap-3 rounded-xl border border-gray-300 bg-white py-3.5 text-sm font-bold text-gray-700 disabled:opacity-60"
+          className={`flex items-center justify-center gap-3 py-3.5 text-[15px] font-bold disabled:opacity-60 ${popButtonGhost}`}
         >
           <GoogleIcon />
           {loading === "google" ? "로그인 중…" : "구글로 시작하기"}
         </motion.button>
 
-        {/* 카카오 */}
         <motion.button
           type="button"
           whileTap={{ scale: 0.98 }}
           onClick={handleKakao}
           disabled={loading !== null}
-          className="flex items-center justify-center gap-3 rounded-xl bg-[#FEE500] py-3.5 text-sm font-bold text-[#191600] disabled:opacity-60"
+          className="flex items-center justify-center gap-3 rounded-full bg-[#FEE500] py-3.5 text-[15px] font-bold text-[#191600] shadow-[0_8px_20px_rgba(254,229,0,0.35)] disabled:opacity-60"
         >
           <KakaoIcon />
           {loading === "kakao" ? "이동 중…" : "카카오로 시작하기"}
         </motion.button>
 
-        {/* 네이버 */}
         <motion.button
           type="button"
           whileTap={{ scale: 0.98 }}
           onClick={handleNaver}
           disabled={loading !== null}
-          className="flex items-center justify-center gap-3 rounded-xl bg-[#03C75A] py-3.5 text-sm font-bold text-white disabled:opacity-60"
+          className="flex items-center justify-center gap-3 rounded-full bg-[#03C75A] py-3.5 text-[15px] font-bold text-white shadow-[0_8px_20px_rgba(3,199,90,0.28)] disabled:opacity-60"
         >
           <NaverIcon />
           {loading === "naver" ? "이동 중…" : "네이버로 시작하기"}
         </motion.button>
 
-        <p className="mt-2 text-center text-[11px] leading-relaxed text-gray-400">
+        <p className="mt-2 text-center text-[11px] leading-relaxed text-muted">
           {APP_NAME} 로그인 시 서비스 이용약관 및<br />
           개인정보 처리방침에 동의하게 됩니다.
         </p>

@@ -102,7 +102,7 @@ export function ScheduleRow({ schedule, propertyId }: ScheduleRowProps) {
 
           <AppLink
 
-            href={ROUTES.apply}
+            href={ROUTES.applyPayment}
 
             onClick={handleApplyClick}
 

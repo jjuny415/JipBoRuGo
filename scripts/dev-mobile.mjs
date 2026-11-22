@@ -63,12 +63,18 @@ if (lanIps.length === 0) {
     console.log(`  http://${ip}:${port}`);
   }
 }
+console.log(`  http://127.0.0.1:${port}  (PC — localhost가 안 되면 이 주소)`);
 console.log(`  http://localhost:${port}  (PC 로컬)`);
 console.log("");
 
+// Windows Chrome은 localhost를 ::1(IPv6)로 먼저 붙인다.
+// 0.0.0.0만 들으면 ERR_CONNECTION_REFUSED(-102)가 난다. :: 는 dual-stack.
+const hostname = "::";
+
+// OneDrive가 .next rename/lock 할 때 Turbopack보다 webpack이 안정적
 const child = spawn(
   isWin ? "npx.cmd" : "npx",
-  ["next", "dev", "-H", "0.0.0.0", "-p", port],
+  ["next", "dev", "-H", hostname, "-p", port, "--webpack"],
   {
     stdio: "inherit",
     env: {

@@ -30,13 +30,36 @@ const envDevOrigins = (process.env.ALLOWED_DEV_ORIGINS ?? "")
   .map((origin) => origin.trim())
   .filter(Boolean);
 
-const lanDevOrigins = [...new Set([...envDevOrigins, ...getLocalLanOrigins()])];
+// dev 서버를 -H :: 로 띄우므로 localhost/127.0.0.1도 명시해야 HMR이 차단되지 않는다
+const lanDevOrigins = [
+  ...new Set([
+    "localhost",
+    "127.0.0.1",
+    ...envDevOrigins,
+    ...getLocalLanOrigins(),
+  ]),
+];
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   turbopack: {},
-  // 모바일(LAN IP)에서 dev 접속 시 /_next/* 리소스 허용 (hostname만 지원, CIDR 불가)
+  // PC(localhost·127.0.0.1)·모바일(LAN IP) dev 접속 시 /_next/* 리소스 허용 (hostname만 지원, CIDR 불가)
   allowedDevOrigins: lanDevOrigins,
+  // Layout-5·5.1 삭제 — 티켓 발급으로 직행
+  async redirects() {
+    return [
+      {
+        source: "/apply",
+        destination: "/apply/payment",
+        permanent: false,
+      },
+      {
+        source: "/apply/terms",
+        destination: "/apply/payment",
+        permanent: false,
+      },
+    ];
+  },
 };
 
 export default withPWA(nextConfig);

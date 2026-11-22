@@ -11,3 +11,9 @@ export interface AuthUser {
   email: string;
   photoURL: string;
 }
+
+/** OAuth API — Firebase Custom Token 포함 로그인 응답 */
+export interface AuthLoginResponse {
+  authUser: AuthUser;
+  customToken: string | null;
+}

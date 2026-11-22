@@ -1,6 +1,6 @@
-export type AppMode = "guest" | "host" | "owner";
+export type AppMode = "guest" | "host";
 
-export type UserRole = "participant" | "host" | "owner";
+export type UserRole = "participant" | "host";
 
 export interface UserProfile {
   displayName: string;

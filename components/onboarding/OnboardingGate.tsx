@@ -15,7 +15,7 @@ export function OnboardingGate({ children }: { children: React.ReactNode }) {
 
   // localStorage 확인 전에는 깜빡임 방지를 위해 빈 화면 유지
   if (!isHydrated) {
-    return <div className="min-h-dvh bg-white" aria-hidden />;
+    return <div className="min-h-dvh bg-background" aria-hidden />;
   }
 
   // 인증 콜백(/auth/kakao/callback, /auth/naver/callback)은 게이트를 통과시켜

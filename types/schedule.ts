@@ -10,7 +10,7 @@ export interface TourSchedule {
   tourMateLabel: string;
   capacity: number;
   enrolledCount: number;
-  /** Layout-4 Component 2 — 임장 카드 */
+  /** Layout-4 Component 2 — 투어 카드 */
   listingType: string;
   listingPrice: string;
   agencyLabel: string;
@@ -23,6 +23,8 @@ export type GuestBookingStatus = "pending" | "confirmed" | "completed";
 
 /** 게스트 신청(결제 완료) — 호스트 Layout-7.3에서 프로필 조회 */
 export interface AppliedBooking {
+  /** 데이터 스키마 버전 — 마이그레이션용 */
+  version: 1;
   /** 신청 건별 고유 ID */
   id: string;
   /** 미래주민 계정 ID — `${provider}:${uid}` */

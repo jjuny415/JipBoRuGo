@@ -1,25 +1,36 @@
-// Page: Layout-7.1.x — 호스트 등록 폼 공통 스타일 (투어 흐름 톤)
+// Page: Layout-7.1.x — 호스트 등록 폼 공통 스타일 (메인 scoop 톤과 맞춤)
 
-/** 연한 스카이→화이트 패널 */
+/** 섹션 타이틀 — 큰 텍스트 (박스 아님) */
+export const hostSectionTitle =
+  "font-display text-[1.35rem] leading-snug tracking-tight text-primary";
+
+/** 예전 별칭 — 큰 텍스트와 동일 */
+export const hostTitleBox = hostSectionTitle;
+
+/** 섹션 서브타이틀 (박스 안) */
+export const hostSectionSubtitle =
+  "text-[13px] font-medium leading-relaxed text-muted";
+
+/** 내용 박스 */
 export const hostSoftPanel =
-  "rounded-xl border border-primary/15 bg-gradient-to-b from-sky-soft/70 to-white";
+  "rounded-[1.5rem] bg-gradient-to-br from-sky-soft via-white to-mint-soft shadow-[0_8px_24px_rgba(255,90,31,0.08)]";
 
 export const hostSoftPanelPadded = `${hostSoftPanel} p-4`;
 
-/** 선택 가능 칩 */
+/** 선택 가능 칩 (메인 sticker 톤) */
 export const hostChip =
-  "rounded-lg border border-primary/40 bg-primary/5 text-gray-800";
+  "rounded-full bg-white px-3 py-2 text-[12px] font-semibold text-primary shadow-[0_2px_8px_rgba(255,90,31,0.10)] ring-1 ring-primary/10";
 
-/** 입력 필드 */
+/** 입력 필드 (메인 popInput 톤) */
 export const hostInput =
-  "w-full rounded-lg border border-primary/15 bg-white px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 outline-none focus:border-primary/40";
+  "w-full rounded-2xl border border-primary/15 bg-white px-4 py-3.5 text-[15px] font-medium text-soft-black shadow-[0_4px_14px_rgba(255,90,31,0.06)] outline-none placeholder:text-muted focus:border-primary/40 focus:ring-2 focus:ring-primary/15";
 
-/** 보조 CTA (등록 버튼 제외) */
+/** 보조 CTA */
 export const hostSecondaryBtn =
-  "rounded-xl border border-primary/20 bg-primary/5 font-bold text-gray-900 transition-colors hover:bg-primary/10 active:scale-[0.99]";
+  "rounded-full border border-primary/20 bg-white px-5 py-3 text-sm font-bold tracking-wide text-primary shadow-[0_4px_14px_rgba(255,90,31,0.08)] transition-transform active:scale-[0.98]";
 
 export const hostActiveTab =
-  "bg-primary/15 font-bold text-primary ring-1 ring-primary/25";
+  "rounded-full bg-primary font-bold text-white shadow-[0_4px_12px_rgba(255,90,31,0.28)]";
 
 export const hostInactiveTab =
-  "bg-white/80 font-bold text-gray-500 ring-1 ring-primary/10";
+  "rounded-full bg-white font-bold text-muted shadow-[0_2px_8px_rgba(255,90,31,0.06)] ring-1 ring-primary/10";

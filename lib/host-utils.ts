@@ -2,6 +2,7 @@
 
 import type { RegisteredProperty } from "@/types/host-property";
 import type { CompletedHostSchedule, TourSchedule } from "@/types/schedule";
+import { DEFAULT_HOST_NAME, normalizeHostWording } from "@/lib/constants";
 import { DEFAULT_ONE_LINE_INTRO } from "@/lib/host-defaults";
 
 export function toMinutes(hour: number, minute: number) {
@@ -103,16 +104,14 @@ export function getTourCourseDisplay(
 }
 
 export function buildListingMeta(property: RegisteredProperty) {
-  const agencyMatch = property.tourMateLabel.match(/[^\s/]+부동산/);
-  const agencyLabel =
-    agencyMatch?.[0] ??
-    property.tourMateLabel.split("/")[0]?.trim() ??
-    "임장메이트";
+  const agencyLabel = normalizeHostWording(
+    property.tourMateLabel.split("/")[0]?.trim() || DEFAULT_HOST_NAME,
+  );
   const unitSummary = getTourCourseDisplay(property);
 
   return {
-    listingType: "매매",
-    listingPrice: "23억",
+    listingType: "동네 투어",
+    listingPrice: "체험",
     agencyLabel,
     unitSummary,
     listingNote: property.oneLineIntro || DEFAULT_ONE_LINE_INTRO,

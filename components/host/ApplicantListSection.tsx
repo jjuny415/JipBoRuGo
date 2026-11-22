@@ -1,6 +1,6 @@
 "use client";
 
-// Page: Layout-7.3 — 신청자 목록 (미래주민 ID·프로필)
+// Page: Layout-7.3 — 신청자 목록 (신청자 ID·프로필)
 
 import { displayProfileField } from "@/lib/application-booking";
 import { TEAM_AVATAR_STYLES, teamColorIndex } from "@/lib/team-colors";
@@ -65,7 +65,7 @@ export function ApplicantListSection({ bookings }: ApplicantListSectionProps) {
               <dl className="space-y-2 text-xs">
                 <div className="flex justify-between gap-3">
                   <dt className="shrink-0 font-semibold text-gray-500">
-                    미래주민 ID
+                    신청자 ID
                   </dt>
                   <dd className="text-right font-medium text-gray-900">
                     {booking.applicantId}

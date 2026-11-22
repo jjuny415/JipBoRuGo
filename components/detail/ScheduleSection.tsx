@@ -1,10 +1,11 @@
 "use client";
 
-// Page: Layout-4 (Guest-Imjang List)
+// Page: Layout-4 — 신청 가능한 투어 일정
 
 import { useApplication } from "@/components/providers/ApplicationProvider";
-import { ImjangScheduleCard } from "@/components/detail/ImjangScheduleCard";
+import { TourScheduleCard } from "@/components/detail/TourScheduleCard";
 import { registeredToGuestSchedules } from "@/lib/host-utils";
+import { popCard, popSectionTitle, popSticker } from "@/lib/pop-ui";
 
 interface ScheduleSectionProps {
   propertyId: string;
@@ -23,28 +24,32 @@ export function ScheduleSection({ propertyId }: ScheduleSectionProps) {
   }
 
   return (
-    <section>
-      <h3 className="mb-3 text-base font-extrabold text-primary">
-        신청가능한 임장 일정 {schedules.length}건
-      </h3>
+    <section className="mb-4">
+      <div className="mb-3 flex items-center gap-2">
+        <h3 className={popSectionTitle}>🎟 참여 가능한 투어</h3>
+        <span className={popSticker}>{schedules.length}건</span>
+      </div>
 
       {schedules.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-sky-200 py-8 text-center text-sm text-gray-500">
-          동네가이드가 등록하기 전에는 신청 가능 임장 0건으로 표시됩니다.
+        <p className={`${popCard} py-8 text-center text-sm font-bold text-gray-500`}>
+          아직 열린 일정이 없어요.
+          <br />
+          <span className="text-xs font-medium text-gray-400">
+            동네 선배가 일정을 열면 여기에 뜹니다 ✦
+          </span>
         </p>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-          <ul>
-            {schedules.map((schedule) => (
-              <li key={schedule.id}>
-                <ImjangScheduleCard
-                  schedule={schedule}
-                  propertyId={propertyId}
-                />
-              </li>
-            ))}
-          </ul>
-        </div>
+        <ul className={`${popCard} divide-y-[2px] divide-soft-black/10 p-0`}>
+          {schedules.map((schedule, index) => (
+            <li key={schedule.id}>
+              <TourScheduleCard
+                schedule={schedule}
+                propertyId={propertyId}
+                index={index}
+              />
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   );

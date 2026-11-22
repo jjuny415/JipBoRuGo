@@ -1,42 +1,205 @@
-// Page: Layout-7.1.x — Firestore Properties 저장
+// Page: Layout-7.1.x — Firestore Properties 읽기·쓰기 (2단계-A)
 
-import { addDoc, collection, serverTimestamp } from "firebase/firestore";
+import {
+  collection,
+  doc,
+  getDocs,
+  serverTimestamp,
+  setDoc,
+} from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import type { RegisteredProperty } from "@/types/host-property";
+import { normalizeHostWording } from "@/lib/constants";
+import {
+  DEFAULT_ONE_LINE_INTRO,
+  normalizeGuideDetailWording,
+  sanitizeMeetingPlace,
+  sanitizeOneLineIntro,
+} from "@/lib/host-defaults";
+import { stripUndefinedForFirestore } from "@/lib/firestore-sanitize";
+import type {
+  HostGuideDetail,
+  HostPropertySchedule,
+  RegisteredProperty,
+} from "@/types/host-property";
 
 const PROPERTIES_COLLECTION = "Properties";
 
-/** Layout-7.1.1 플로우에서 생성된 매물을 Firestore Properties에 저장 */
+type FirestorePropertyData = Partial<RegisteredProperty> & {
+  localId?: string;
+};
+
+function propertyDocRef(propertyId: string) {
+  return doc(db, PROPERTIES_COLLECTION, propertyId);
+}
+
+function normalizeSchedule(
+  schedule: Partial<HostPropertySchedule>,
+  index: number,
+): HostPropertySchedule {
+  return {
+    id: schedule.id ?? `schedule-${index}`,
+    dateLabel: schedule.dateLabel ?? "",
+    timeRange: schedule.timeRange ?? "",
+    startHour: schedule.startHour ?? 0,
+    startMinute: schedule.startMinute ?? 0,
+    endHour: schedule.endHour ?? 0,
+    endMinute: schedule.endMinute ?? 0,
+    enrolledCount: schedule.enrolledCount ?? 0,
+    capacity: schedule.capacity ?? 5,
+    status: schedule.status ?? "pending",
+    completedAt: schedule.completedAt,
+  };
+}
+
+function normalizeGuideDetail(
+  detail: Partial<HostGuideDetail> | undefined,
+): HostGuideDetail {
+  return normalizeGuideDetailWording({
+    transportationParking: detail?.transportationParking ?? "",
+    meetingPlace: sanitizeMeetingPlace(detail?.meetingPlace ?? ""),
+    tourCourseGuide: detail?.tourCourseGuide ?? "",
+    precautions: detail?.precautions ?? "",
+    hostContact: detail?.hostContact ?? "",
+  });
+}
+
+function normalizeProperty(
+  raw: FirestorePropertyData,
+  id: string,
+): RegisteredProperty {
+  return {
+    id,
+    creatorId: raw.creatorId ?? "",
+    creatorName: raw.creatorName ?? "",
+    name: raw.name ?? "",
+    address: raw.address ?? "",
+    district: raw.district ?? "",
+    totalHouseholds: raw.totalHouseholds ?? 0,
+    constructionYearMonth: raw.constructionYearMonth ?? "",
+    buildingAgeYears: raw.buildingAgeYears ?? 0,
+    floorAreaRatio: raw.floorAreaRatio ?? 0,
+    buildingCoverageRatio: raw.buildingCoverageRatio ?? 0,
+    tourUnit: raw.tourUnit ?? "",
+    isTourUnitPrivate: raw.isTourUnitPrivate ?? false,
+    tourComponents: raw.tourComponents ?? [],
+    tourMateLabel: normalizeHostWording(raw.tourMateLabel ?? ""),
+    oneLineIntro: sanitizeOneLineIntro(raw.oneLineIntro ?? DEFAULT_ONE_LINE_INTRO),
+    tourDescription: raw.tourDescription ?? "",
+    kaptCode: raw.kaptCode ?? "",
+    subwayStation: raw.subwayStation ?? "",
+    useApprovalDate: raw.useApprovalDate ?? "",
+    imageUrl: raw.imageUrl ?? "",
+    photoUrl: raw.photoUrl,
+    guideDetail: normalizeGuideDetail(raw.guideDetail),
+    schedules: (raw.schedules ?? []).map(normalizeSchedule),
+    createdAt: raw.createdAt ?? new Date().toISOString(),
+  };
+}
+
+function fromFirestoreDoc(
+  docId: string,
+  data: FirestorePropertyData,
+): RegisteredProperty {
+  const id =
+    typeof data.localId === "string" && data.localId.length > 0
+      ? data.localId
+      : docId;
+  return normalizeProperty(data, id);
+}
+
+function toFirestorePayload(property: RegisteredProperty) {
+  const { id, ...rest } = property;
+  return stripUndefinedForFirestore({
+    ...rest,
+    localId: id,
+    updatedAt: serverTimestamp(),
+  });
+}
+
+function mergePropertyPair(
+  a: RegisteredProperty,
+  b: RegisteredProperty,
+): RegisteredProperty {
+  const aTime = Date.parse(a.createdAt) || 0;
+  const bTime = Date.parse(b.createdAt) || 0;
+  const base = bTime >= aTime ? b : a;
+  const other = bTime >= aTime ? a : b;
+  const scheduleMap = new Map<string, HostPropertySchedule>();
+
+  for (const schedule of [...other.schedules, ...base.schedules]) {
+    scheduleMap.set(schedule.id, schedule);
+  }
+
+  return {
+    ...base,
+    schedules: Array.from(scheduleMap.values()),
+  };
+}
+
+/** local + remote 병합 — id 기준, 일정은 합집합 */
+export function mergeRegisteredProperties(
+  local: RegisteredProperty[],
+  remote: RegisteredProperty[],
+): RegisteredProperty[] {
+  const byId = new Map<string, RegisteredProperty>();
+
+  for (const property of local) {
+    byId.set(property.id, property);
+  }
+
+  for (const remoteProperty of remote) {
+    const existing = byId.get(remoteProperty.id);
+    if (!existing) {
+      byId.set(remoteProperty.id, remoteProperty);
+      continue;
+    }
+    byId.set(remoteProperty.id, mergePropertyPair(existing, remoteProperty));
+  }
+
+  return Array.from(byId.values());
+}
+
+export async function fetchPropertiesFromFirestore(): Promise<RegisteredProperty[]> {
+  const snap = await getDocs(collection(db, PROPERTIES_COLLECTION));
+  const byId = new Map<string, RegisteredProperty>();
+
+  for (const docSnap of snap.docs) {
+    const property = fromFirestoreDoc(docSnap.id, docSnap.data());
+    const existing = byId.get(property.id);
+
+    if (!existing) {
+      byId.set(property.id, property);
+      continue;
+    }
+
+    if (docSnap.id === property.id) {
+      byId.set(property.id, property);
+    } else {
+      byId.set(property.id, mergePropertyPair(existing, property));
+    }
+  }
+
+  return Array.from(byId.values());
+}
+
+export async function syncPropertyToFirestore(
+  property: RegisteredProperty,
+): Promise<void> {
+  await setDoc(propertyDocRef(property.id), toFirestorePayload(property), {
+    merge: true,
+  });
+}
+
+export async function syncPropertiesToFirestore(
+  properties: RegisteredProperty[],
+): Promise<void> {
+  await Promise.all(properties.map((property) => syncPropertyToFirestore(property)));
+}
+
+/** Layout-7.1.1 등록 완료 시 Firestore 저장 */
 export async function savePropertyToFirestore(
   property: RegisteredProperty,
 ): Promise<string> {
-  const docRef = await addDoc(collection(db, PROPERTIES_COLLECTION), {
-    localId: property.id,
-    name: property.name,
-    address: property.address,
-    district: property.district,
-    totalHouseholds: property.totalHouseholds,
-    constructionYearMonth: property.constructionYearMonth,
-    buildingAgeYears: property.buildingAgeYears,
-    floorAreaRatio: property.floorAreaRatio,
-    buildingCoverageRatio: property.buildingCoverageRatio,
-    creatorId: property.creatorId,
-    creatorName: property.creatorName,
-    tourUnit: property.tourUnit,
-    isTourUnitPrivate: property.isTourUnitPrivate,
-    tourComponents: property.tourComponents,
-    tourMateLabel: property.tourMateLabel,
-    oneLineIntro: property.oneLineIntro,
-    kaptCode: property.kaptCode,
-    subwayStation: property.subwayStation,
-    useApprovalDate: property.useApprovalDate,
-    imageUrl: property.imageUrl,
-    photoUrl: property.photoUrl ?? null,
-    guideDetail: property.guideDetail,
-    schedules: property.schedules,
-    createdAt: property.createdAt,
-    savedAt: serverTimestamp(),
-  });
-
-  return docRef.id;
+  await syncPropertyToFirestore(property);
+  return property.id;
 }

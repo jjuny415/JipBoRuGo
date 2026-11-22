@@ -10,12 +10,17 @@ import type {
   HostRegistrationDraft,
   RegisteredProperty,
 } from "@/types/host-property";
-import type { TourReview } from "@/types/review";
 import { BLANK_PROFILE } from "@/types/application";
-import { createApplicationId } from "@/lib/application-booking";
-import { DEFAULT_HOST_GUIDE, DEFAULT_ONE_LINE_INTRO, sanitizeMeetingPlace, sanitizeOneLineIntro } from "@/lib/host-defaults";
+import { normalizeAppliedBooking } from "@/lib/application-booking";
+import {
+  DEFAULT_HOST_GUIDE,
+  DEFAULT_ONE_LINE_INTRO,
+  normalizeGuideDetailWording,
+  sanitizeMeetingPlace,
+  sanitizeOneLineIntro,
+} from "@/lib/host-defaults";
 import { INITIAL_SCHEDULES } from "@/lib/schedule-sample";
-import { STORAGE_KEYS } from "@/lib/constants";
+import { normalizeHostWording, STORAGE_KEYS } from "@/lib/constants";
 
 function isBrowser() {
   return typeof window !== "undefined";
@@ -44,8 +49,7 @@ export function loadUserInfo(): UserInfo | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<UserInfo>;
     if (!parsed.name) return null;
-    const role: AppMode =
-      parsed.role === "host" || parsed.role === "owner" ? parsed.role : "guest";
+    const role: AppMode = parsed.role === "host" ? "host" : "guest";
     return {
       name: parsed.name,
       role,
@@ -98,9 +102,8 @@ export function clearUserInfo() {
 export function loadAppMode(): AppMode {
   if (!isBrowser()) return "guest";
   const stored = localStorage.getItem(STORAGE_KEYS.appMode);
-  if (stored === "guest" || stored === "host" || stored === "owner") {
-    return stored;
-  }
+  if (stored === "host") return "host";
+  if (stored === "guest" || stored === "owner") return "guest";
   if (localStorage.getItem(STORAGE_KEYS.hostMode) === "true") {
     return "host";
   }
@@ -158,26 +161,10 @@ export function loadBookings(): AppliedBooking[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.bookings);
     if (!raw) return [];
-    const parsed = JSON.parse(raw) as AppliedBooking[];
-    return parsed.map((b, index) => ({
-      ...b,
-      id: b.id ?? createApplicationId(),
-      applicantId: b.applicantId ?? `legacy-applicant-${index}`,
-      propertyId: b.propertyId ?? "",
-      participantName: b.participantName ?? "OOO",
-      participantPhone: b.participantPhone ?? "-",
-      participantProfile: {
-        ...BLANK_PROFILE,
-        ...b.participantProfile,
-      },
-      status: "applied" as const,
-      listingType: b.listingType ?? "매매",
-      listingPrice: b.listingPrice ?? "23억",
-      agencyLabel: b.agencyLabel ?? "-",
-      unitSummary: b.unitSummary ?? "-",
-      listingNote: b.listingNote ?? "-",
-      teamId: b.teamId ?? `team-${index % 4}`,
-    }));
+    const parsed = JSON.parse(raw) as Partial<AppliedBooking>[];
+    return parsed.map((booking, index) =>
+      normalizeAppliedBooking(booking, index),
+    );
   } catch {
     return [];
   }
@@ -211,12 +198,16 @@ export function loadRegisteredProperties(): RegisteredProperty[] {
     return parsed.map((p) => ({
       ...p,
       oneLineIntro: p.oneLineIntro ?? DEFAULT_ONE_LINE_INTRO,
+      tourDescription: p.tourDescription ?? "",
       kaptCode: p.kaptCode ?? "",
       subwayStation: p.subwayStation ?? "",
       useApprovalDate: p.useApprovalDate ?? "",
       tourComponents: p.tourComponents ?? [],
-      creatorId: p.creatorId ?? "",
+      /** 정식: `${provider}:${uid}` — 레거시는 로그인 시 canonicalize */
+      creatorId: typeof p.creatorId === "string" ? p.creatorId.trim() : "",
       creatorName: p.creatorName ?? "",
+      tourMateLabel: normalizeHostWording(p.tourMateLabel ?? ""),
+      guideDetail: normalizeGuideDetailWording(p.guideDetail ?? DEFAULT_HOST_GUIDE),
     }));
   } catch {
     return [];
@@ -236,7 +227,10 @@ export function loadHostGuideTemplates(): HostGuideTemplates {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.hostGuideTemplates);
     if (!raw) return { ...DEFAULT_HOST_GUIDE };
-    const merged = { ...DEFAULT_HOST_GUIDE, ...JSON.parse(raw) } as HostGuideTemplates;
+    const merged = normalizeGuideDetailWording({
+      ...DEFAULT_HOST_GUIDE,
+      ...JSON.parse(raw),
+    } as HostGuideTemplates);
     return {
       ...merged,
       meetingPlace: sanitizeMeetingPlace(merged.meetingPlace),
@@ -262,9 +256,11 @@ export function loadHostRegistrationDraft(): HostRegistrationDraft | null {
     const parsed = JSON.parse(raw) as HostRegistrationDraft;
     return {
       ...parsed,
+      tourMateLabel: normalizeHostWording(parsed.tourMateLabel ?? ""),
       oneLineIntro: sanitizeOneLineIntro(parsed.oneLineIntro ?? DEFAULT_ONE_LINE_INTRO),
+      tourDescription: parsed.tourDescription ?? "",
       guideDetail: {
-        ...parsed.guideDetail,
+        ...normalizeGuideDetailWording(parsed.guideDetail ?? DEFAULT_HOST_GUIDE),
         meetingPlace: sanitizeMeetingPlace(parsed.guideDetail?.meetingPlace ?? ""),
       },
     };
@@ -297,38 +293,6 @@ export function saveActivePropertyId(propertyId: string | null) {
   } else {
     localStorage.removeItem(STORAGE_KEYS.activePropertyId);
   }
-}
-
-export function loadReviews(): TourReview[] {
-  if (!isBrowser()) return [];
-  try {
-    const raw = localStorage.getItem(STORAGE_KEYS.reviews);
-    if (!raw) return [];
-    return JSON.parse(raw) as TourReview[];
-  } catch {
-    return [];
-  }
-}
-
-export function saveReviews(reviews: TourReview[]) {
-  if (!isBrowser()) return;
-  localStorage.setItem(STORAGE_KEYS.reviews, JSON.stringify(reviews));
-}
-
-export function loadBestReviewIds(): string[] {
-  if (!isBrowser()) return [];
-  try {
-    const raw = localStorage.getItem(STORAGE_KEYS.bestReviewIds);
-    if (!raw) return [];
-    return JSON.parse(raw) as string[];
-  } catch {
-    return [];
-  }
-}
-
-export function saveBestReviewIds(ids: string[]) {
-  if (!isBrowser()) return;
-  localStorage.setItem(STORAGE_KEYS.bestReviewIds, JSON.stringify(ids));
 }
 
 export function loadProfilePhoto(): string | null {

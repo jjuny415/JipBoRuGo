@@ -5,6 +5,7 @@
 import { AppLink } from "@/components/ui/AppLink";
 import { BrandHomeLink } from "@/components/layout/BrandHomeLink";
 import { ROUTES } from "@/lib/constants";
+import { popButtonGhost, popSectionTitle } from "@/lib/pop-ui";
 import { PageTransition } from "@/components/ui/PageTransition";
 
 interface HostFormShellProps {
@@ -23,11 +24,11 @@ export function HostFormShell({
   const closeTarget = closeHref ?? ROUTES.home;
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col bg-white">
-      <header className="relative sticky top-0 z-20 flex items-center justify-between border-b border-sky-100/80 bg-white px-5 py-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+    <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col bg-background">
+      <header className="relative sticky top-0 z-20 flex items-center justify-between border-b border-primary/10 bg-background/95 px-5 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-sm">
         <AppLink
           href={closeTarget}
-          className="text-2xl font-light text-primary"
+          className="flex h-9 w-9 items-center justify-center rounded-full text-2xl font-light text-muted"
           aria-label="닫기"
         >
           ×
@@ -37,35 +38,35 @@ export function HostFormShell({
           iconSize={32}
           className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-[calc(50%-env(safe-area-inset-top)/2)]"
         />
-        <span className="w-6" aria-hidden />
+        <span className="w-9" aria-hidden />
       </header>
       {title ? (
-        <p className="border-b border-sky-50 px-5 py-2 text-center text-sm font-extrabold text-primary">
-          {title}
-        </p>
+        <div className="border-b border-primary/8 px-5 py-3 text-center">
+          <h1 className={popSectionTitle}>{title}</h1>
+        </div>
       ) : null}
-      <main className="flex flex-1 flex-col px-5 pb-28 pt-4">
+      <main className="flex flex-1 flex-col px-5 pb-28 pt-5">
         <PageTransition>{children}</PageTransition>
       </main>
       {showBottomTabs ? (
-        <nav className="sticky bottom-0 border-t border-sky-200 bg-white px-4 py-2">
+        <nav className="sticky bottom-0 border-t border-primary/10 bg-background px-4 py-2">
           <div className="grid grid-cols-2 gap-2">
             <AppLink
               href={ROUTES.home}
-              className="flex h-12 items-center justify-center rounded-t-2xl border-2 border-sky-300 bg-sky-50/60 text-sm font-extrabold text-primary"
+              className={`flex h-12 items-center justify-center text-sm ${popButtonGhost}`}
             >
-              매물 LIST
+              투어 LIST
             </AppLink>
             <AppLink
               href={ROUTES.mypage}
-              className="flex h-12 items-center justify-center rounded-t-2xl border-2 border-sky-200 text-sm font-extrabold text-primary/80"
+              className={`flex h-12 items-center justify-center text-sm ${popButtonGhost}`}
             >
               MY PAGE
             </AppLink>
           </div>
         </nav>
       ) : null}
-      <div className="h-[env(safe-area-inset-bottom)] shrink-0 bg-white" />
+      <div className="h-[env(safe-area-inset-bottom)] shrink-0 bg-background" />
     </div>
   );
 }

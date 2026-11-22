@@ -3,52 +3,60 @@
 // 주의: Route Handler(app/api/apartments/*)에서만 import — DATA_GO_KR_SERVICE_KEY는 서버 전용
 
 import { promises as fs } from "node:fs";
-import os from "node:os";
 import path from "node:path";
 
 const BASE = "https://apis.data.go.kr/1613000";
-// 공동주택 단지 목록제공 서비스 — 시도별 조회(getSidoAptList3)
-const LIST_URL = `${BASE}/AptListService3/getSidoAptList3`;
-// 공동주택 기본 정보제공 서비스 V4
-const BASIS_URL = `${BASE}/AptBasisInfoServiceV4/getAphusBassInfoV4`;
-const DETAIL_URL = `${BASE}/AptBasisInfoServiceV4/getAphusDtlInfoV4`;
+const LIST_URL = `${BASE}/AptListService4/getSidoAptList4`;
+const BASIS_URL = `${BASE}/AptBasisInfoServiceV5/getAphusBassInfoV5`;
+const DETAIL_URL = `${BASE}/AptBasisInfoServiceV5/getAphusDtlInfoV5`;
 
-// ── 검색 필터 정책 ────────────────────────────────────────────
 /** 적재 대상 지역 (서울특별시 = 11) */
 const SIDO_CODE = "11";
-/** 이 세대수 미만 단지는 검색 결과에서 제외 */
-const MIN_HOUSEHOLDS = 200;
-/** 이름 매칭 후 세대수 확인을 수행할 최대 후보 수 */
-const MAX_CANDIDATES = 30;
+/** 등록 가능 최소 세대수 (선택 시 검증) */
+export const MIN_HOUSEHOLDS = 200;
+/** 검색 결과 상한 */
+const SEARCH_LIMIT = 20;
+/** 서울 전체 단지 수(약 3,388) — 한 페이지로 수집 */
+const LIST_PAGE_SIZE = 5000;
+const LIST_FETCH_RETRIES = 2;
+const LIST_FETCH_TIMEOUT_MS = 25_000;
+const LIST_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+const SEED_FILE = path.join(process.cwd(), "data/seoul-apartments.json");
+const DISK_CACHE_FILE = path.join(process.cwd(), ".cache/seoul-apartments.json");
 
 export interface AptListItem {
   kaptCode: string;
   kaptName: string;
-  /** 시도 시군구 읍면 리 조합 주소 */
   regionAddress: string;
 }
 
 export interface AptSearchHit extends AptListItem {
-  /** 세대수 (기본정보 조회로 채워짐) */
   totalHouseholds: number;
 }
 
 export interface AptDetailInfo {
   kaptCode: string;
   name: string;
-  /** 세대수 */
   totalHouseholds: number;
-  /** 법정동 주소 */
   address: string;
-  /** 도로명 주소 */
   roadAddress: string;
-  /** 사용승인일 YYYYMMDD */
   useApprovalDate: string;
-  /** 지하철역명 */
   subwayStation: string;
-  /** 지하철 노선 */
   subwayLine: string;
 }
+
+interface AptListCachePayload {
+  version: 1;
+  sidoCode: string;
+  fetchedAt: string;
+  count: number;
+  items: AptListItem[];
+}
+
+let listCache: { data: AptListItem[]; fetchedAt: number } | null = null;
+let listPromise: Promise<AptListItem[]> | null = null;
+let refreshPromise: Promise<void> | null = null;
 
 function getServiceKey(): string {
   const key = process.env.DATA_GO_KR_SERVICE_KEY;
@@ -58,12 +66,6 @@ function getServiceKey(): string {
   return key;
 }
 
-/**
- * data.go.kr 응답에서 item(들)을 안전하게 추출.
- * - 단지목록(getTotalAptList3, JSON): response.body.items = 배열
- * - 단지목록(XML 등): response.body.items.item
- * - 기본/상세정보(V4): response.body.item (단일 객체)
- */
 function extractItems(json: unknown): Record<string, unknown>[] {
   const body = (
     json as {
@@ -74,7 +76,6 @@ function extractItems(json: unknown): Record<string, unknown>[] {
   )?.response?.body;
   if (!body) return [];
 
-  // 단지목록 V3(JSON): items가 곧 배열
   if (Array.isArray(body.items)) {
     return body.items as Record<string, unknown>[];
   }
@@ -93,25 +94,82 @@ function str(value: unknown): string {
 }
 
 function mapListItems(items: Record<string, unknown>[]): AptListItem[] {
-  return items.map((item) => {
-    const region = [item.as1, item.as2, item.as3, item.as4]
-      .map(str)
-      .filter(Boolean)
-      .join(" ");
-    return {
-      kaptCode: str(item.kaptCode),
-      kaptName: str(item.kaptName),
-      regionAddress: region,
-    };
-  });
+  return items
+    .map((item) => {
+      const region = [item.as1, item.as2, item.as3, item.as4]
+        .map(str)
+        .filter(Boolean)
+        .join(" ");
+      return {
+        kaptCode: str(item.kaptCode),
+        kaptName: str(item.kaptName),
+        regionAddress: region,
+      };
+    })
+    .filter((item) => item.kaptCode && item.kaptName);
 }
 
-// 공공 API가 큰 numOfRows에서 504를 반환하므로 페이지를 분할 수집
-const LIST_PAGE_SIZE = 5000;
+function normalizeNeedle(query: string): string {
+  return query.trim().replace(/\s+/g, "").toLowerCase();
+}
 
-async function fetchListPage(
-  pageNo: number,
-): Promise<{ items: AptListItem[]; totalCount: number }> {
+async function readCachePayload(
+  filePath: string,
+): Promise<AptListCachePayload | null> {
+  try {
+    const raw = await fs.readFile(filePath, "utf-8");
+    const parsed = JSON.parse(raw) as AptListCachePayload;
+    if (
+      parsed?.version === 1
+      && Array.isArray(parsed.items)
+      && parsed.items.length > 0
+    ) {
+      return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+async function readDiskCache(): Promise<AptListCachePayload | null> {
+  return readCachePayload(DISK_CACHE_FILE);
+}
+
+async function readSeedCache(): Promise<AptListCachePayload | null> {
+  return readCachePayload(SEED_FILE);
+}
+
+async function writeDiskCache(data: AptListItem[]): Promise<void> {
+  try {
+    await fs.mkdir(path.dirname(DISK_CACHE_FILE), { recursive: true });
+    const payload: AptListCachePayload = {
+      version: 1,
+      sidoCode: SIDO_CODE,
+      fetchedAt: new Date().toISOString(),
+      count: data.length,
+      items: data,
+    };
+    await fs.writeFile(DISK_CACHE_FILE, JSON.stringify(payload), "utf-8");
+  } catch {
+    // 디스크 캐시 실패는 무시
+  }
+}
+
+function isFresh(fetchedAt: number): boolean {
+  return Date.now() - fetchedAt < LIST_TTL_MS;
+}
+
+function cacheFromPayload(payload: AptListCachePayload): AptListItem[] {
+  const fetchedAt = Date.parse(payload.fetchedAt);
+  listCache = {
+    data: payload.items,
+    fetchedAt: Number.isNaN(fetchedAt) ? Date.now() : fetchedAt,
+  };
+  return payload.items;
+}
+
+async function fetchListPage(pageNo: number): Promise<AptListItem[]> {
   const params = new URLSearchParams({
     serviceKey: getServiceKey(),
     sidoCode: SIDO_CODE,
@@ -122,85 +180,87 @@ async function fetchListPage(
 
   const res = await fetch(`${LIST_URL}?${params.toString()}`, {
     cache: "no-store",
-    signal: AbortSignal.timeout(45000),
+    signal: AbortSignal.timeout(LIST_FETCH_TIMEOUT_MS),
   });
   if (!res.ok) {
     throw new Error(`단지 목록 조회 실패: ${res.status}`);
   }
 
   const json = await res.json();
-  const items = mapListItems(extractItems(json));
-  const totalCount = Number(
-    (json as { response?: { body?: { totalCount?: number } } })?.response?.body
-      ?.totalCount ?? items.length,
-  );
-  return { items, totalCount };
-}
-
-// ── 전체 단지 목록 캐시 (메모리 + 디스크, 12시간 TTL) ──────────────
-let listCache: { data: AptListItem[]; fetchedAt: number } | null = null;
-let listPromise: Promise<AptListItem[]> | null = null;
-const LIST_TTL_MS = 12 * 60 * 60 * 1000;
-const DISK_CACHE_FILE = path.join(
-  os.tmpdir(),
-  `zipborugo-apt-list-sido${SIDO_CODE}.json`,
-);
-
-async function readDiskCache(): Promise<AptListItem[] | null> {
-  try {
-    const stat = await fs.stat(DISK_CACHE_FILE);
-    if (Date.now() - stat.mtimeMs > LIST_TTL_MS) return null;
-    const raw = await fs.readFile(DISK_CACHE_FILE, "utf-8");
-    const data = JSON.parse(raw) as AptListItem[];
-    return Array.isArray(data) && data.length > 0 ? data : null;
-  } catch {
-    return null;
-  }
-}
-
-async function writeDiskCache(data: AptListItem[]): Promise<void> {
-  try {
-    await fs.writeFile(DISK_CACHE_FILE, JSON.stringify(data), "utf-8");
-  } catch {
-    // 디스크 캐시 실패는 무시(메모리 캐시로 동작)
-  }
+  return mapListItems(extractItems(json));
 }
 
 async function fetchAllFromApi(): Promise<AptListItem[]> {
-  const first = await fetchListPage(1);
-  const totalPages = Math.max(1, Math.ceil(first.totalCount / LIST_PAGE_SIZE));
-
-  let data = first.items;
-  if (totalPages > 1) {
-    const rest = await Promise.all(
-      Array.from({ length: totalPages - 1 }, (_, i) => fetchListPage(i + 2)),
-    );
-    data = rest.reduce((acc, page) => acc.concat(page.items), data);
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= LIST_FETCH_RETRIES; attempt += 1) {
+    try {
+      return await fetchListPage(1);
+    } catch (error) {
+      lastError = error;
+      if (attempt < LIST_FETCH_RETRIES) {
+        await new Promise((resolve) => setTimeout(resolve, 800 * (attempt + 1)));
+      }
+    }
   }
+  throw lastError instanceof Error
+    ? lastError
+    : new Error("단지 목록 조회 실패");
+}
+
+async function refreshListFromApi(): Promise<void> {
+  const data = await fetchAllFromApi();
+  listCache = { data, fetchedAt: Date.now() };
+  await writeDiskCache(data);
+}
+
+function scheduleBackgroundRefresh(): void {
+  if (refreshPromise) return;
+  if (listCache && isFresh(listCache.fetchedAt)) return;
+
+  refreshPromise = (async () => {
+    try {
+      await refreshListFromApi();
+    } catch (error) {
+      console.warn("단지 목록 백그라운드 갱신 실패 (기존 캐시 유지):", error);
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+}
+
+async function resolveListSource(): Promise<AptListItem[]> {
+  if (listCache) {
+    scheduleBackgroundRefresh();
+    return listCache.data;
+  }
+
+  const disk = await readDiskCache();
+  if (disk) {
+    const items = cacheFromPayload(disk);
+    scheduleBackgroundRefresh();
+    return items;
+  }
+
+  const seed = await readSeedCache();
+  if (seed) {
+    const items = cacheFromPayload(seed);
+    scheduleBackgroundRefresh();
+    return items;
+  }
+
+  const data = await fetchAllFromApi();
+  listCache = { data, fetchedAt: Date.now() };
+  void writeDiskCache(data);
   return data;
 }
 
 async function loadAllApartments(): Promise<AptListItem[]> {
-  if (listCache && Date.now() - listCache.fetchedAt < LIST_TTL_MS) {
+  if (listCache && isFresh(listCache.fetchedAt)) {
     return listCache.data;
   }
-  // 동시 요청이 들어와도 한 번만 적재
   if (listPromise) return listPromise;
 
-  listPromise = (async () => {
-    // 1) 디스크 캐시 우선 (서버 재시작 후에도 즉시 로드)
-    const disk = await readDiskCache();
-    if (disk) {
-      listCache = { data: disk, fetchedAt: Date.now() };
-      return disk;
-    }
-
-    // 2) 공공 API에서 전체 적재 후 메모리+디스크 캐싱
-    const data = await fetchAllFromApi();
-    listCache = { data, fetchedAt: Date.now() };
-    void writeDiskCache(data);
-    return data;
-  })();
+  listPromise = resolveListSource();
 
   try {
     return await listPromise;
@@ -209,58 +269,33 @@ async function loadAllApartments(): Promise<AptListItem[]> {
   }
 }
 
-/** 단지 목록 캐시 사전 적재 (페이지 진입 시 prefetch용) */
+/** 단지 목록 캐시 사전 적재 (메모리 워밍 — 공공 API는 TTL 만료 시에만 갱신) */
 export async function warmUpApartments(): Promise<void> {
   await loadAllApartments();
 }
 
-// 단지별 세대수 캐시 (검색 시 반복 조회 방지)
-const householdCache = new Map<string, number>();
-
-async function fetchHouseholds(kaptCode: string): Promise<number> {
-  const cached = householdCache.get(kaptCode);
-  if (cached !== undefined) return cached;
-  try {
-    const item = await fetchSingle(BASIS_URL, kaptCode);
-    const n = Number.parseFloat(str(item.kaptdaCnt));
-    const households = Number.isNaN(n) ? 0 : Math.round(n);
-    householdCache.set(kaptCode, households);
-    return households;
-  } catch {
-    return 0;
-  }
-}
-
 /**
- * 단지명 부분 일치 검색 (서울 지역, 세대수 200+ 만).
- * 이름 매칭 후보의 기본정보를 병렬 조회해 세대수로 필터링한다.
+ * 단지명 부분 일치 검색 (서울).
+ * 목록은 번들/캐시에서 즉시 필터 — 검색마다 세대수 API를 호출하지 않는다.
  */
 export async function searchApartments(
   query: string,
-  limit = 20,
+  limit = SEARCH_LIMIT,
 ): Promise<AptSearchHit[]> {
-  const trimmed = query.trim();
-  if (trimmed.length < 1) return [];
+  const needle = normalizeNeedle(query);
+  if (needle.length < 1) return [];
 
   const all = await loadAllApartments();
-  const needle = trimmed.replace(/\s+/g, "").toLowerCase();
 
-  const matched = all
+  return all
     .filter((apt) =>
       apt.kaptName.replace(/\s+/g, "").toLowerCase().includes(needle),
     )
-    .slice(0, MAX_CANDIDATES);
-
-  const withHouseholds = await Promise.all(
-    matched.map(async (apt) => ({
+    .slice(0, limit)
+    .map((apt) => ({
       ...apt,
-      totalHouseholds: await fetchHouseholds(apt.kaptCode),
-    })),
-  );
-
-  return withHouseholds
-    .filter((apt) => apt.totalHouseholds >= MIN_HOUSEHOLDS)
-    .slice(0, limit);
+      totalHouseholds: 0,
+    }));
 }
 
 async function fetchSingle(
@@ -272,7 +307,10 @@ async function fetchSingle(
     kaptCode,
     _type: "json",
   });
-  const res = await fetch(`${url}?${params.toString()}`, { cache: "no-store" });
+  const res = await fetch(`${url}?${params.toString()}`, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(12_000),
+  });
   if (!res.ok) {
     throw new Error(`단지 정보 조회 실패: ${res.status}`);
   }

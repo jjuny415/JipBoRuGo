@@ -7,24 +7,30 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useApp } from "@/components/providers/AppProvider";
 import { getKakaoRedirectUri } from "@/lib/kakao";
 import { ROUTES } from "@/lib/constants";
-import type { AuthUser } from "@/types/auth";
+import { finalizeOAuthLogin } from "@/lib/auth-login-client";
+import { claimOAuthCode, readOAuthError } from "@/lib/oauth-callback";
 
 function KakaoCallbackInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { signIn } = useApp();
   const [error, setError] = useState<string | null>(null);
-  const handledRef = useRef(false);
+  const startedRef = useRef(false);
 
   useEffect(() => {
-    if (handledRef.current) return;
-    handledRef.current = true;
+    if (startedRef.current) return;
+    startedRef.current = true;
 
     const code = searchParams.get("code");
     const kakaoError = searchParams.get("error");
 
     if (kakaoError || !code) {
       setError("카카오 로그인이 취소되었거나 실패했습니다.");
+      return;
+    }
+
+    if (!claimOAuthCode("kakao", code)) {
+      router.replace(ROUTES.home);
       return;
     }
 
@@ -35,14 +41,21 @@ function KakaoCallbackInner() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ code, redirectUri: getKakaoRedirectUri() }),
         });
+
         if (!res.ok) {
-          throw new Error("kakao login failed");
+          const message = await readOAuthError(res);
+          throw new Error(message);
         }
-        const user = (await res.json()) as AuthUser;
+
+        const user = await finalizeOAuthLogin(res);
         signIn(user);
         router.replace(ROUTES.home);
-      } catch {
-        setError("카카오 로그인 처리에 실패했습니다. 다시 시도해 주세요.");
+      } catch (err) {
+        const message =
+          err instanceof Error && err.message
+            ? err.message
+            : "카카오 로그인 처리에 실패했습니다. 다시 시도해 주세요.";
+        setError(message);
       }
     })();
   }, [searchParams, signIn, router]);
@@ -54,7 +67,7 @@ function KakaoCallbackInner() {
           <p className="text-sm font-semibold text-gray-700">{error}</p>
           <button
             type="button"
-            onClick={() => router.replace(ROUTES.login)}
+            onClick={() => router.replace(ROUTES.home)}
             className="rounded-xl bg-primary px-6 py-3 text-sm font-extrabold text-white"
           >
             로그인 화면으로
@@ -72,11 +85,7 @@ function KakaoCallbackInner() {
 
 export default function KakaoCallbackPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-dvh bg-white" aria-hidden />
-      }
-    >
+    <Suspense fallback={<div className="min-h-dvh bg-white" aria-hidden />}>
       <KakaoCallbackInner />
     </Suspense>
   );

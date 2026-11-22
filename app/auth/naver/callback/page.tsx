@@ -7,18 +7,19 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useApp } from "@/components/providers/AppProvider";
 import { NAVER_STATE_KEY } from "@/lib/naver";
 import { ROUTES } from "@/lib/constants";
-import type { AuthUser } from "@/types/auth";
+import { finalizeOAuthLogin } from "@/lib/auth-login-client";
+import { claimOAuthCode, readOAuthError } from "@/lib/oauth-callback";
 
 function NaverCallbackInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { signIn } = useApp();
   const [error, setError] = useState<string | null>(null);
-  const handledRef = useRef(false);
+  const startedRef = useRef(false);
 
   useEffect(() => {
-    if (handledRef.current) return;
-    handledRef.current = true;
+    if (startedRef.current) return;
+    startedRef.current = true;
 
     const code = searchParams.get("code");
     const state = searchParams.get("state");
@@ -35,6 +36,11 @@ function NaverCallbackInner() {
       return;
     }
 
+    if (!claimOAuthCode("naver", code)) {
+      router.replace(ROUTES.home);
+      return;
+    }
+
     (async () => {
       try {
         const res = await fetch("/api/auth/naver", {
@@ -43,13 +49,18 @@ function NaverCallbackInner() {
           body: JSON.stringify({ code, state }),
         });
         if (!res.ok) {
-          throw new Error("naver login failed");
+          const message = await readOAuthError(res);
+          throw new Error(message);
         }
-        const user = (await res.json()) as AuthUser;
+        const user = await finalizeOAuthLogin(res);
         signIn(user);
         router.replace(ROUTES.home);
-      } catch {
-        setError("네이버 로그인 처리에 실패했습니다. 다시 시도해 주세요.");
+      } catch (err) {
+        const message =
+          err instanceof Error && err.message
+            ? err.message
+            : "네이버 로그인 처리에 실패했습니다. 다시 시도해 주세요.";
+        setError(message);
       }
     })();
   }, [searchParams, signIn, router]);
@@ -61,7 +72,7 @@ function NaverCallbackInner() {
           <p className="text-sm font-semibold text-gray-700">{error}</p>
           <button
             type="button"
-            onClick={() => router.replace(ROUTES.login)}
+            onClick={() => router.replace(ROUTES.home)}
             className="rounded-xl bg-primary px-6 py-3 text-sm font-extrabold text-white"
           >
             로그인 화면으로

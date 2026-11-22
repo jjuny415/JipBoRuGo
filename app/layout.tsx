@@ -1,7 +1,7 @@
 // Page: Layout-3 (Root Layout)
 
 import type { Metadata, Viewport } from "next";
-import { Noto_Sans_KR } from "next/font/google";
+import { Jua, Noto_Sans_KR } from "next/font/google";
 import { AppProvider } from "@/components/providers/AppProvider";
 import { ApplicationProvider } from "@/components/providers/ApplicationProvider";
 import { OnboardingGate } from "@/components/onboarding/OnboardingGate";
@@ -9,14 +9,21 @@ import "./globals.css";
 
 const notoSansKr = Noto_Sans_KR({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
+  weight: ["400", "500", "600", "700"],
   variable: "--font-noto-sans-kr",
+  display: "swap",
+});
+
+const jua = Jua({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-jua",
   display: "swap",
 });
 
 export const metadata: Metadata = {
   title: "집보러GO",
-  description: "주거 임장 플랫폼 — 동네가이드와 참여자가 함께하는 임장 경험",
+  description: "동네 경험·투어 플랫폼 — 동네 선배와 함께 걷는 라이프 체험",
   applicationName: "집보러GO",
   appleWebApp: {
     capable: true,
@@ -29,7 +36,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#E91E63",
+  themeColor: "#FF5A1F",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -41,8 +48,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ko" className={`${notoSansKr.variable} h-full`}>
-      <body className="min-h-full bg-white antialiased">
+    <html lang="ko" className={`${notoSansKr.variable} ${jua.variable} h-full`}>
+      <body className="min-h-full bg-background antialiased">
         <AppProvider>
           <ApplicationProvider>
             <OnboardingGate>{children}</OnboardingGate>

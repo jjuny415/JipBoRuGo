@@ -6,13 +6,13 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
 import { AppShell } from "@/components/layout/AppShell";
 import { AppLink } from "@/components/ui/AppLink";
-import { HostImjangScheduleCard } from "@/components/host/HostImjangScheduleCard";
+import { HostTourScheduleCard } from "@/components/host/HostTourScheduleCard";
 import { ApplicantListSection } from "@/components/host/ApplicantListSection";
 import { useApplication } from "@/components/providers/ApplicationProvider";
 import { PageTransition } from "@/components/ui/PageTransition";
 import { buildListingMeta } from "@/lib/host-utils";
-import { resolveTourCardPhase } from "@/lib/tour-card";
 import { ROUTES } from "@/lib/constants";
+import { popButton, popEmptyState, popSectionTitle } from "@/lib/pop-ui";
 
 export function HostScheduleConfirmPage() {
   const router = useRouter();
@@ -60,8 +60,8 @@ export function HostScheduleConfirmPage() {
   const listing = buildListingMeta(property);
   const canManage = isTourCreator(property.id);
   const isAwaitingHost = schedule.status === "pending";
-  const isAwaitingOwner = schedule.status === "host_confirmed";
-  const isReadyToComplete = schedule.status === "confirmed";
+  const isReadyToComplete =
+    schedule.status === "confirmed" || schedule.status === "host_confirmed";
   const isCompleted = schedule.status === "completed";
 
   const handlePrimaryAction = () => {
@@ -69,73 +69,61 @@ export function HostScheduleConfirmPage() {
       alert("이 투어를 관리할 권한이 없습니다.");
       return;
     }
-    if (isCompleted || isAwaitingOwner) return;
+    if (isCompleted) return;
 
     if (isReadyToComplete) {
       completeHostSchedule(property.id, schedule.id);
-      alert("임장이 완료 처리되었습니다.");
-      router.push(`${ROUTES.mypage}?view=schedule`);
+      alert("투어가 완료 처리되었습니다.");
+      router.push(`${ROUTES.mypage}?view=schedule&tab=opened`);
       return;
     }
 
     confirmHostSchedule(property.id, schedule.id);
-    alert("동네가이드 일정이 확정되었습니다. 집주인 승인을 기다려주세요!");
-    router.push(`${ROUTES.mypage}?view=schedule`);
+    alert("투어 일정이 확정되었습니다!");
+    router.push(`${ROUTES.mypage}?view=schedule&tab=opened`);
   };
 
   return (
     <AppShell>
       <PageTransition className="pb-28">
         <h2 className="mb-6 text-lg font-extrabold leading-snug text-primary">
-          동네가이드님. {schedule.dateLabel} {schedule.timeRange} 임장 일정을
+          {schedule.dateLabel} {schedule.timeRange} 투어를
           {isReadyToComplete
             ? " 완료해주세요!"
-            : isAwaitingOwner
-              ? " 집주인 승인을 기다려주세요!"
-              : " 확정해주세요!"}
+            : isAwaitingHost
+              ? " 확정해주세요!"
+              : " 확인해주세요!"}
         </h2>
 
         <section className="mb-8">
-          <HostImjangScheduleCard
+          <HostTourScheduleCard
             propertyName={property.name}
             dateLabel={schedule.dateLabel}
             timeRange={schedule.timeRange}
-            agencyLabel={listing.agencyLabel}
-            tourCourse={listing.unitSummary}
-            listingNote={listing.listingNote}
-            tourCardPhase={resolveTourCardPhase(schedule)}
-            creatorName={property.creatorName}
+            tourNote={listing.listingNote}
           />
         </section>
 
         <ApplicantListSection bookings={bookings} />
 
-        {canManage && !isCompleted && !isAwaitingOwner ? (
+        {canManage && !isCompleted ? (
           <div className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-0 right-0 z-30 mx-auto max-w-lg px-5">
             <motion.button
               type="button"
               whileTap={{ scale: 0.98 }}
               onClick={handlePrimaryAction}
-              className="flex w-full items-center justify-center rounded-xl bg-primary py-4 text-base font-extrabold text-white shadow-lg"
+              className={`flex w-full items-center justify-center py-4 text-base ${popButton}`}
             >
-              {isReadyToComplete ? "완료" : "일정 확정"}
+              {isReadyToComplete ? "투어 완료" : "일정 확정"}
             </motion.button>
           </div>
-        ) : isAwaitingOwner ? (
-          <p className="text-center text-sm font-semibold text-gray-500">
-            집주인 승인 대기 중입니다.{" "}
-            <AppLink
-              href={`${ROUTES.mypage}?view=schedule`}
-              className="text-primary underline"
-            >
-              일정 대시보드
-            </AppLink>
-            에서 확인하세요.
-          </p>
         ) : (
           <p className="text-center text-sm font-semibold text-gray-500">
             완료된 일정입니다.{" "}
-            <AppLink href={ROUTES.mypage} className="text-primary underline">
+            <AppLink
+              href={`${ROUTES.mypage}?view=schedule&tab=opened`}
+              className="text-primary underline"
+            >
               마이페이지
             </AppLink>
             에서 확인하세요.

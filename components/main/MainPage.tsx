@@ -8,7 +8,7 @@ import { PropertyList } from "@/components/main/PropertyList";
 
 export function MainPage() {
   return (
-    <AppShell>
+    <AppShell fitViewport>
       <GreetingSection />
       <PropertyList />
     </AppShell>

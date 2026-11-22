@@ -10,65 +10,64 @@ import {
   useMemo,
   useState,
 } from "react";
-import { SCHEDULE_CAPACITY, DEFAULT_PARTICIPANT_NAME, DEFAULT_PHONE } from "@/lib/constants";
+import {
+  SCHEDULE_CAPACITY,
+  DEFAULT_HOST_NAME,
+  DEFAULT_PARTICIPANT_NAME,
+  DEFAULT_PHONE,
+} from "@/lib/constants";
 import { createApplicationId } from "@/lib/application-booking";
+import { trackEvent } from "@/lib/analytics";
 import { createEmptyDraft } from "@/lib/host-defaults";
+import { useApp } from "@/components/providers/AppProvider";
+import {
+  loadUserStore,
+  patchUserStore,
+  USER_STORE_SYNCED_EVENT,
+} from "@/lib/user-store";
+import type { UserScopedData } from "@/types/user-store";
 import {
   registeredToGuestSchedules,
   schedulesOverlap,
   getCompletedHostSchedules,
 } from "@/lib/host-utils";
-import { MAX_BEST_REVIEWS } from "@/lib/review-presets";
 import { pickTeamId } from "@/lib/team-colors";
 import {
+  canonicalizeCreatorId,
+  isValidUserKey,
+  normalizePropertiesCreatorIds,
+} from "@/lib/auth-user-key";
+import {
   canDeleteTourCard,
-  getAuthUserKey,
   isTourCreator,
   syncExpiredTourSchedules,
 } from "@/lib/tour-card";
-import { buildReviewSummary, sortReviewsForDisplay } from "@/lib/review-utils";
 import {
-  loadActivePropertyId,
-  loadApplicationSurveyCompleted,
-  loadAuthUser,
-  loadBestReviewIds,
-  loadBookings,
-  loadGuestHiddenPropertyIds,
-  loadHostGuideTemplates,
-  loadHostRegistrationDraft,
-  loadHouseholdSurveyCompleted,
-  loadProfile,
-  loadRegisteredProperties,
-  loadReviews,
-  loadSelectedScheduleId,
-  loadUserInfo,
-  saveActivePropertyId,
-  saveApplicationSurveyCompleted,
-  saveBestReviewIds,
-  saveBookings,
-  saveGuestHiddenPropertyIds,
-  saveHostGuideTemplates,
-  saveHostRegistrationDraft,
-  saveHouseholdSurveyCompleted,
-  saveProfile,
-  saveRegisteredProperties,
-  saveReviews,
-  saveSelectedScheduleId,
-} from "@/lib/storage";
+  loadBookingsStore,
+  refreshBookingsFromCloud,
+  saveBookingsStore,
+  BOOKINGS_SYNCED_EVENT,
+} from "@/lib/bookings-store";
+import {
+  loadRegisteredPropertiesStore,
+  refreshRegisteredPropertiesFromCloud,
+  REGISTERED_PROPERTIES_SYNCED_EVENT,
+  saveRegisteredPropertiesStore,
+} from "@/lib/registered-properties-store";
+import { loadApartmentCoverMap } from "@/lib/apartment-photos-store";
+import { TOUR_IMAGE_PLACEHOLDER } from "@/lib/tour-image";
 import {
   BLANK_PROFILE,
   type ParticipantProfile,
   type ProfileField,
 } from "@/types/application";
 import type {
-  HostGuideDetail,
   HostGuideField,
   HostPropertySchedule,
   HostRegistrationDraft,
   RegisteredProperty,
 } from "@/types/host-property";
 import type { AppliedBooking, TourSchedule, CompletedHostSchedule } from "@/types/schedule";
-import type { ReviewDraft, ReviewSummary, TourReview } from "@/types/review";
 
 interface ApplicationContextValue {
   profile: ParticipantProfile;
@@ -82,10 +81,9 @@ interface ApplicationContextValue {
   householdSurveyCompleted: boolean;
   applicationSurveyCompleted: boolean;
   guestSchedules: TourSchedule[];
-  /** 현재 미래주민이 메인에서 숨긴 단지 ID */
+  /** 현재 사용자가 메인에서 숨긴 단지 ID */
   guestHiddenPropertyIds: string[];
   setProfileField: (field: ProfileField, value: string) => void;
-  completeHouseholdSurvey: (composition: string) => void;
   selectSchedule: (scheduleId: string, propertyId?: string) => void;
   clearSelectedSchedule: () => void;
   isSurveyComplete: boolean;
@@ -108,7 +106,6 @@ interface ApplicationContextValue {
     property?: RegisteredProperty;
   };
   confirmHostSchedule: (propertyId: string, scheduleId: string) => void;
-  approveOwnerSchedule: (propertyId: string, scheduleId: string) => void;
   completeHostSchedule: (propertyId: string, scheduleId: string) => void;
   getBookingsForSchedule: (scheduleId: string) => AppliedBooking[];
   getCompletedSchedules: () => CompletedHostSchedule[];
@@ -126,22 +123,7 @@ interface ApplicationContextValue {
     tourComponents: string[],
   ) => void;
   setActivePropertyId: (propertyId: string | null) => void;
-  reviews: TourReview[];
-  bestReviewIds: string[];
-  submitReview: (
-    bookingId: string,
-    draft: ReviewDraft,
-  ) => { success: boolean; message?: string; hostKey?: string };
-  getReviewSummary: (hostKey: string) => ReviewSummary;
-  getReviewsForHost: (hostKey: string) => TourReview[];
-  hasReviewForBooking: (bookingId: string) => boolean;
   isBookingTourCompleted: (bookingId: string) => boolean;
-  getPrimaryHostKey: () => string | null;
-  replyToReview: (reviewId: string, reply: string) => void;
-  toggleBestReview: (
-    reviewId: string,
-  ) => { success: boolean; message?: string };
-  suspendReview: (reviewId: string) => void;
   hideGuestProperty: (
     propertyId: string,
   ) => { success: boolean; message?: string };
@@ -165,13 +147,14 @@ function syncGuestSchedulesFromProperties(
 }
 
 export function ApplicationProvider({ children }: { children: React.ReactNode }) {
+  const { userKey, authUser, userInfo, isHydrated: appHydrated } = useApp();
   const [profile, setProfile] = useState<ParticipantProfile>(BLANK_PROFILE);
   const [registeredProperties, setRegisteredProperties] = useState<
     RegisteredProperty[]
   >([]);
   const [registrationDraft, setRegistrationDraft] =
     useState<HostRegistrationDraft>(createEmptyDraft());
-  const [appliedBookings, setAppliedBookings] = useState<AppliedBooking[]>([]);
+  const [allBookings, setAllBookings] = useState<AppliedBooking[]>([]);
   const [selectedScheduleId, setSelectedScheduleId] = useState<string | null>(
     null,
   );
@@ -181,8 +164,6 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
   const [activePropertyId, setActivePropertyIdState] = useState<string | null>(
     null,
   );
-  const [reviews, setReviews] = useState<TourReview[]>([]);
-  const [bestReviewIds, setBestReviewIds] = useState<string[]>([]);
   const [householdSurveyCompleted, setHouseholdSurveyCompleted] = useState(false);
   const [applicationSurveyCompleted, setApplicationSurveyCompleted] =
     useState(false);
@@ -191,103 +172,199 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
   );
   const [isHydrated, setIsHydrated] = useState(false);
 
-  useEffect(() => {
-    const loaded = loadRegisteredProperties();
-    const properties = syncExpiredTourSchedules(loaded);
-    const savedDraft = loadHostRegistrationDraft();
-    const templates = loadHostGuideTemplates();
+  const appliedBookings = useMemo(
+    () =>
+      userKey
+        ? allBookings.filter((booking) => booking.applicantId === userKey)
+        : [],
+    [allBookings, userKey],
+  );
 
-    setProfile(loadProfile());
-    setRegisteredProperties(properties);
-    if (properties !== loaded) {
-      saveRegisteredProperties(properties);
-    }
+  const persistUserPatch = useCallback(
+    (patch: Partial<UserScopedData>) => {
+      if (!userKey) return;
+      patchUserStore(userKey, patch);
+    },
+    [userKey],
+  );
+
+  const hydrateFromUserStore = useCallback((key: string) => {
+    const store = loadUserStore(key);
+    setProfile(store.profile);
     setRegistrationDraft(
-      savedDraft ?? {
+      store.hostRegistrationDraft ?? {
         ...createEmptyDraft(),
-        guideDetail: templates,
+        guideDetail: store.hostGuideTemplates,
       },
     );
-    setAppliedBookings(loadBookings());
-    setSelectedScheduleId(loadSelectedScheduleId());
-    setActivePropertyIdState(loadActivePropertyId());
-    setReviews(loadReviews());
-    setBestReviewIds(loadBestReviewIds());
-    setHouseholdSurveyCompleted(loadHouseholdSurveyCompleted());
-    setApplicationSurveyCompleted(loadApplicationSurveyCompleted());
-    const authUser = loadAuthUser();
-    setGuestHiddenPropertyIds(
-      loadGuestHiddenPropertyIds(getAuthUserKey(authUser) ?? ""),
-    );
-    setIsHydrated(true);
+    setSelectedScheduleId(store.selectedScheduleId);
+    setActivePropertyIdState(store.activePropertyId);
+    setHouseholdSurveyCompleted(store.householdSurveyCompleted);
+    setApplicationSurveyCompleted(store.applicationSurveyCompleted);
+    setGuestHiddenPropertyIds(store.guestHiddenPropertyIds);
   }, []);
 
-  const persistProperties = useCallback((properties: RegisteredProperty[]) => {
+  useEffect(() => {
+    const loaded = loadRegisteredPropertiesStore();
+    const properties = syncExpiredTourSchedules(loaded);
     setRegisteredProperties(properties);
-    saveRegisteredProperties(properties);
+    if (properties !== loaded) {
+      saveRegisteredPropertiesStore(properties, { skipCloud: true });
+    }
+    setAllBookings(loadBookingsStore());
+    setIsHydrated(true);
+
+    void refreshRegisteredPropertiesFromCloud().then((merged) => {
+      const synced = syncExpiredTourSchedules(merged);
+      setRegisteredProperties(synced);
+      if (synced !== merged) {
+        saveRegisteredPropertiesStore(synced);
+      }
+    });
+
+    void refreshBookingsFromCloud().then(setAllBookings);
   }, []);
+
+  useEffect(() => {
+    const onPropertiesSynced = () => {
+      const loaded = syncExpiredTourSchedules(loadRegisteredPropertiesStore());
+      const { properties, changed } = normalizePropertiesCreatorIds(
+        loaded,
+        userKey,
+      );
+      setRegisteredProperties(properties);
+      if (changed) {
+        saveRegisteredPropertiesStore(properties, { skipCloud: true });
+      }
+    };
+    const onBookingsSynced = () => setAllBookings(loadBookingsStore());
+
+    window.addEventListener(REGISTERED_PROPERTIES_SYNCED_EVENT, onPropertiesSynced);
+    window.addEventListener(BOOKINGS_SYNCED_EVENT, onBookingsSynced);
+    return () => {
+      window.removeEventListener(REGISTERED_PROPERTIES_SYNCED_EVENT, onPropertiesSynced);
+      window.removeEventListener(BOOKINGS_SYNCED_EVENT, onBookingsSynced);
+    };
+  }, [userKey]);
+
+  useEffect(() => {
+    if (!appHydrated) return;
+    if (!userKey) {
+      setProfile(BLANK_PROFILE);
+      setRegistrationDraft(createEmptyDraft());
+      setSelectedScheduleId(null);
+      setSelectedPropertyId(null);
+      setActivePropertyIdState(null);
+      setHouseholdSurveyCompleted(false);
+      setApplicationSurveyCompleted(false);
+      setGuestHiddenPropertyIds([]);
+      return;
+    }
+    hydrateFromUserStore(userKey);
+  }, [userKey, appHydrated, hydrateFromUserStore]);
+
+  /** 레거시 uid-only creatorId → `provider:uid` 승격 (내가 연 투어 누락 방지) */
+  useEffect(() => {
+    if (!isHydrated || !userKey) return;
+    setRegisteredProperties((prev) => {
+      const { properties, changed } = normalizePropertiesCreatorIds(
+        prev,
+        userKey,
+      );
+      if (!changed) return prev;
+      saveRegisteredPropertiesStore(properties, { skipCloud: true });
+      return properties;
+    });
+  }, [isHydrated, userKey]);
+
+  useEffect(() => {
+    if (!userKey) return;
+
+    const onSynced = (event: Event) => {
+      const detail = (event as CustomEvent<{ userKey: string }>).detail;
+      if (detail?.userKey === userKey) {
+        hydrateFromUserStore(userKey);
+      }
+    };
+
+    window.addEventListener(USER_STORE_SYNCED_EVENT, onSynced);
+    return () => window.removeEventListener(USER_STORE_SYNCED_EVENT, onSynced);
+  }, [userKey, hydrateFromUserStore]);
+
+  const persistProperties = useCallback(
+    (properties: RegisteredProperty[]) => {
+      const { properties: normalized } = normalizePropertiesCreatorIds(
+        properties,
+        userKey,
+      );
+      setRegisteredProperties(normalized);
+      saveRegisteredPropertiesStore(normalized);
+    },
+    [userKey],
+  );
 
   const updateRegistrationDraft = useCallback(
     (patch: Partial<HostRegistrationDraft>) => {
       setRegistrationDraft((prev) => {
         const next = { ...prev, ...patch };
-        saveHostRegistrationDraft(next);
+        persistUserPatch({ hostRegistrationDraft: next });
         return next;
       });
     },
-    [],
+    [persistUserPatch],
   );
 
-  const resetRegistrationDraft = useCallback((editingPropertyId?: string) => {
-    const templates = loadHostGuideTemplates();
-    const draft: HostRegistrationDraft = {
-      ...createEmptyDraft(),
-      guideDetail: { ...templates },
-      editingPropertyId,
-    };
-    setRegistrationDraft(draft);
-    saveHostRegistrationDraft(draft);
-  }, []);
+  const resetRegistrationDraft = useCallback(
+    (editingPropertyId?: string) => {
+      const templates = userKey
+        ? loadUserStore(userKey).hostGuideTemplates
+        : createEmptyDraft().guideDetail;
+      const draft: HostRegistrationDraft = {
+        ...createEmptyDraft(),
+        guideDetail: { ...templates },
+        editingPropertyId,
+      };
+      setRegistrationDraft(draft);
+      persistUserPatch({ hostRegistrationDraft: draft });
+    },
+    [persistUserPatch, userKey],
+  );
 
-  const setProfileField = useCallback((field: ProfileField, value: string) => {
-    setProfile((prev) => {
-      const next = { ...prev, [field]: value };
-      saveProfile(next);
-      return next;
-    });
-  }, []);
-
-  const completeHouseholdSurvey = useCallback((composition: string) => {
-    setProfile((prev) => {
-      const next = { ...prev, householdComposition: composition };
-      saveProfile(next);
-      return next;
-    });
-    setHouseholdSurveyCompleted(true);
-    saveHouseholdSurveyCompleted(true);
-  }, []);
+  const setProfileField = useCallback(
+    (field: ProfileField, value: string) => {
+      setProfile((prev) => {
+        const next = { ...prev, [field]: value };
+        persistUserPatch({ profile: next });
+        return next;
+      });
+    },
+    [persistUserPatch],
+  );
 
   const selectSchedule = useCallback(
     (scheduleId: string, propertyId?: string) => {
       setSelectedScheduleId(scheduleId);
-      saveSelectedScheduleId(scheduleId);
+      persistUserPatch({ selectedScheduleId: scheduleId });
       if (propertyId) {
         setSelectedPropertyId(propertyId);
       }
     },
-    [],
+    [persistUserPatch],
   );
 
   const clearSelectedSchedule = useCallback(() => {
     setSelectedScheduleId(null);
     setSelectedPropertyId(null);
-    saveSelectedScheduleId(null);
-  }, []);
+    persistUserPatch({ selectedScheduleId: null });
+  }, [persistUserPatch]);
 
-  const setActivePropertyId = useCallback((propertyId: string | null) => {
-    setActivePropertyIdState(propertyId);
-    saveActivePropertyId(propertyId);
-  }, []);
+  const setActivePropertyId = useCallback(
+    (propertyId: string | null) => {
+      setActivePropertyIdState(propertyId);
+      persistUserPatch({ activePropertyId: propertyId });
+    },
+    [persistUserPatch],
+  );
 
   const guestSchedules = useMemo(
     () => syncGuestSchedulesFromProperties(registeredProperties),
@@ -387,11 +464,23 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
     if (registrationDraft.tourComponents.length === 0) {
       return { success: false, message: "투어 플랜을 1개 이상 선택해 주세요." };
     }
-    if (registrationDraft.pendingSchedules.length === 0) {
-      return { success: false, message: "임장 시간을 1개 이상 추가해 주세요." };
+    if (!userKey || !isValidUserKey(userKey)) {
+      return { success: false, message: "로그인 후 투어를 만들어 주세요." };
     }
 
-    const templates = loadHostGuideTemplates();
+    const editingId = registrationDraft.editingPropertyId;
+    const editingProperty = editingId
+      ? registeredProperties.find((p) => p.id === editingId)
+      : undefined;
+    const hasExistingSchedules = (editingProperty?.schedules.length ?? 0) > 0;
+    if (
+      registrationDraft.pendingSchedules.length === 0 &&
+      !hasExistingSchedules
+    ) {
+      return { success: false, message: "투어 시간을 1개 이상 추가해 주세요." };
+    }
+
+    const templates = loadUserStore(userKey).hostGuideTemplates;
     const nextTemplates = { ...templates };
     (Object.keys(registrationDraft.saveGuideDefaults) as HostGuideField[]).forEach(
       (field) => {
@@ -400,7 +489,7 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
         }
       },
     );
-    saveHostGuideTemplates(nextTemplates);
+    persistUserPatch({ hostGuideTemplates: nextTemplates });
 
     const schedules: HostPropertySchedule[] =
       registrationDraft.pendingSchedules.map((slot, index) => ({
@@ -411,32 +500,43 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
         status: "pending",
       }));
 
-    if (registrationDraft.editingPropertyId) {
-      const propertyId = registrationDraft.editingPropertyId;
+    if (editingId) {
+      const propertyId = editingId;
       let updatedProperty: RegisteredProperty | undefined;
       const next = registeredProperties.map((p) => {
         if (p.id !== propertyId) return p;
         updatedProperty = {
           ...p,
+          creatorId: canonicalizeCreatorId(p.creatorId, userKey),
           tourUnit: registrationDraft.tourUnit,
           isTourUnitPrivate: registrationDraft.isTourUnitPrivate,
           tourComponents: [...registrationDraft.tourComponents],
           oneLineIntro: registrationDraft.oneLineIntro,
+          tourDescription: registrationDraft.tourDescription ?? "",
           guideDetail: { ...registrationDraft.guideDetail },
-          schedules: [...p.schedules, ...schedules],
+          schedules:
+            schedules.length > 0
+              ? [...p.schedules, ...schedules]
+              : p.schedules,
         };
         return updatedProperty;
       });
       persistProperties(next);
-      saveHostRegistrationDraft(null);
+      persistUserPatch({ hostRegistrationDraft: null });
       setRegistrationDraft(createEmptyDraft());
       return { success: true, propertyId, property: updatedProperty };
     }
 
     const propertyId = `property-${Date.now()}`;
-    const authUser = loadAuthUser();
-    const creatorId = getAuthUserKey(authUser) ?? "";
-    const creatorName = authUser?.name?.trim() || "동네가이드";
+    const creatorId = userKey;
+    const creatorName = authUser?.name?.trim() || DEFAULT_HOST_NAME;
+    const adminCover = registrationDraft.kaptCode
+      ? loadApartmentCoverMap()[registrationDraft.kaptCode]
+      : undefined;
+    const resolvedImage =
+      adminCover ||
+      registrationDraft.imageUrl ||
+      TOUR_IMAGE_PLACEHOLDER;
     const newProperty: RegisteredProperty = {
       id: propertyId,
       creatorId,
@@ -454,10 +554,11 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
       tourComponents: [...registrationDraft.tourComponents],
       tourMateLabel: registrationDraft.tourMateLabel,
       oneLineIntro: registrationDraft.oneLineIntro,
+      tourDescription: registrationDraft.tourDescription ?? "",
       kaptCode: registrationDraft.kaptCode,
       subwayStation: registrationDraft.subwayStation,
       useApprovalDate: registrationDraft.useApprovalDate,
-      imageUrl: registrationDraft.imageUrl,
+      imageUrl: resolvedImage,
       photoUrl: registrationDraft.photoUrl,
       guideDetail: { ...registrationDraft.guideDetail },
       schedules,
@@ -465,7 +566,7 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
     };
 
     persistProperties([...registeredProperties, newProperty]);
-    saveHostRegistrationDraft(null);
+    persistUserPatch({ hostRegistrationDraft: null });
     setRegistrationDraft(createEmptyDraft());
     setActivePropertyId(propertyId);
     return { success: true, propertyId, property: newProperty };
@@ -474,45 +575,29 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
     registeredProperties,
     persistProperties,
     setActivePropertyId,
+    userKey,
+    authUser,
+    persistUserPatch,
   ]);
 
   const confirmHostSchedule = useCallback(
     (propertyId: string, scheduleId: string) => {
       const property = registeredProperties.find((p) => p.id === propertyId);
-      if (!property || !isTourCreator(property, loadAuthUser())) return;
+      if (!property || !isTourCreator(property, authUser)) return;
 
       const next = registeredProperties.map((p) =>
         p.id === propertyId
           ? {
               ...p,
               schedules: p.schedules.map((s) =>
-                s.id === scheduleId ? { ...s, status: "host_confirmed" as const } : s,
+                s.id === scheduleId ? { ...s, status: "confirmed" as const } : s,
               ),
             }
           : p,
       );
       persistProperties(next);
     },
-    [registeredProperties, persistProperties],
-  );
-
-  const approveOwnerSchedule = useCallback(
-    (propertyId: string, scheduleId: string) => {
-      const next = registeredProperties.map((p) =>
-        p.id === propertyId
-          ? {
-              ...p,
-              schedules: p.schedules.map((s) =>
-                s.id === scheduleId && s.status === "host_confirmed"
-                  ? { ...s, status: "confirmed" as const }
-                  : s,
-              ),
-            }
-          : p,
-      );
-      persistProperties(next);
-    },
-    [registeredProperties, persistProperties],
+    [registeredProperties, persistProperties, authUser],
   );
 
   const completeHostSchedule = useCallback(
@@ -535,28 +620,18 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
       );
       persistProperties(next);
     },
-    [registeredProperties, persistProperties],
+    [registeredProperties, persistProperties, authUser],
   );
 
   const getBookingsForSchedule = useCallback(
     (scheduleId: string) =>
-      appliedBookings.filter((b) => b.scheduleId === scheduleId),
-    [appliedBookings],
+      allBookings.filter((b) => b.scheduleId === scheduleId),
+    [allBookings],
   );
 
   const getCompletedSchedules = useCallback(
     () => getCompletedHostSchedules(registeredProperties),
     [registeredProperties],
-  );
-
-  const getPrimaryHostKey = useCallback(() => {
-    if (activePropertyId) return activePropertyId;
-    return registeredProperties[0]?.id ?? null;
-  }, [activePropertyId, registeredProperties]);
-
-  const hasReviewForBooking = useCallback(
-    (bookingId: string) => reviews.some((r) => r.bookingId === bookingId),
-    [reviews],
   );
 
   const isBookingTourCompleted = useCallback(
@@ -574,133 +649,10 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
     [appliedBookings, registeredProperties],
   );
 
-  const getReviewsForHost = useCallback(
-    (hostKey: string) =>
-      sortReviewsForDisplay(
-        reviews.filter((r) => r.hostKey === hostKey),
-        bestReviewIds,
-      ),
-    [reviews, bestReviewIds],
-  );
-
-  const getReviewSummary = useCallback(
-    (hostKey: string) => {
-      const property = registeredProperties.find((p) => p.id === hostKey);
-      const hostDisplayName =
-        property?.tourMateLabel ??
-        reviews.find((r) => r.hostKey === hostKey)?.hostDisplayName ??
-        "동네가이드";
-      return buildReviewSummary(
-        hostKey,
-        hostDisplayName,
-        reviews,
-        bestReviewIds,
-      );
-    },
-    [registeredProperties, reviews, bestReviewIds],
-  );
-
-  const submitReview = useCallback(
-    (bookingId: string, draft: ReviewDraft) => {
-      const booking = appliedBookings.find((b) => b.id === bookingId);
-      if (!booking) {
-        return { success: false, message: "신청 정보를 찾을 수 없습니다." };
-      }
-      if (!isBookingTourCompleted(bookingId)) {
-        return { success: false, message: "임장이 완료된 후 리뷰를 작성할 수 있습니다." };
-      }
-      if (hasReviewForBooking(bookingId)) {
-        return { success: false, message: "이미 작성한 리뷰가 있습니다." };
-      }
-
-      const review: TourReview = {
-        id: `review-${Date.now()}`,
-        hostKey: booking.propertyId,
-        hostDisplayName: booking.tourMateLabel,
-        scheduleId: booking.scheduleId,
-        bookingId: booking.id,
-        participantName: booking.participantName,
-        starRating: draft.starRating,
-        presetScoreIds: draft.presetScoreIds,
-        presetReviewTexts: draft.presetReviewTexts,
-        customMessage: draft.customMessage,
-        isBest: false,
-        isSuspended: false,
-        createdAt: new Date().toISOString(),
-      };
-
-      const next = [...reviews, review];
-      setReviews(next);
-      saveReviews(next);
-      return { success: true, hostKey: booking.propertyId };
-    },
-    [appliedBookings, reviews, isBookingTourCompleted, hasReviewForBooking],
-  );
-
-  const replyToReview = useCallback(
-    (reviewId: string, reply: string) => {
-      const next = reviews.map((r) =>
-        r.id === reviewId ? { ...r, hostReply: reply } : r,
-      );
-      setReviews(next);
-      saveReviews(next);
-    },
-    [reviews],
-  );
-
-  const toggleBestReview = useCallback(
-    (reviewId: string) => {
-      const isAlreadyBest = bestReviewIds.includes(reviewId);
-      if (isAlreadyBest) {
-        const next = bestReviewIds.filter((id) => id !== reviewId);
-        setBestReviewIds(next);
-        saveBestReviewIds(next);
-        const nextReviews = reviews.map((r) =>
-          r.id === reviewId ? { ...r, isBest: false } : r,
-        );
-        setReviews(nextReviews);
-        saveReviews(nextReviews);
-        return { success: true };
-      }
-
-      if (bestReviewIds.length >= MAX_BEST_REVIEWS) {
-        return {
-          success: false,
-          message: `베스트 리뷰는 최대 ${MAX_BEST_REVIEWS}개까지 선정할 수 있습니다.`,
-        };
-      }
-
-      const next = [...bestReviewIds, reviewId];
-      setBestReviewIds(next);
-      saveBestReviewIds(next);
-      const nextReviews = reviews.map((r) =>
-        r.id === reviewId ? { ...r, isBest: true } : r,
-      );
-      setReviews(nextReviews);
-      saveReviews(nextReviews);
-      return { success: true };
-    },
-    [bestReviewIds, reviews],
-  );
-
-  const suspendReview = useCallback(
-    (reviewId: string) => {
-      const next = reviews.map((r) =>
-        r.id === reviewId ? { ...r, isSuspended: true, isBest: false } : r,
-      );
-      setReviews(next);
-      saveReviews(next);
-      const nextBest = bestReviewIds.filter((id) => id !== reviewId);
-      setBestReviewIds(nextBest);
-      saveBestReviewIds(nextBest);
-    },
-    [reviews, bestReviewIds],
-  );
-
   const updatePropertyTourComponents = useCallback(
     (propertyId: string, tourComponents: string[]) => {
       const property = registeredProperties.find((p) => p.id === propertyId);
-      if (!property || !isTourCreator(property, loadAuthUser())) return;
+      if (!property || !isTourCreator(property, authUser)) return;
 
       const next = registeredProperties.map((p) =>
         p.id === propertyId
@@ -709,21 +661,25 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
       );
       persistProperties(next);
     },
-    [registeredProperties, persistProperties],
+    [registeredProperties, persistProperties, authUser],
   );
 
-  const syncGuestHiddenProperties = useCallback((guestUserKey: string | null) => {
-    if (!guestUserKey) {
-      setGuestHiddenPropertyIds([]);
-      return;
-    }
-    setGuestHiddenPropertyIds(loadGuestHiddenPropertyIds(guestUserKey));
-  }, []);
+  const syncGuestHiddenProperties = useCallback(
+    (guestUserKey: string | null) => {
+      if (!guestUserKey) {
+        setGuestHiddenPropertyIds([]);
+        return;
+      }
+      setGuestHiddenPropertyIds(
+        loadUserStore(guestUserKey).guestHiddenPropertyIds,
+      );
+    },
+    [],
+  );
 
   const hideGuestProperty = useCallback(
     (propertyId: string) => {
-      const guestUserKey = getAuthUserKey(loadAuthUser());
-      if (!guestUserKey) {
+      if (!userKey) {
         return { success: false, message: "로그인 후 삭제할 수 있어요." };
       }
       if (guestHiddenPropertyIds.includes(propertyId)) {
@@ -731,18 +687,17 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
       }
       const next = [...guestHiddenPropertyIds, propertyId];
       setGuestHiddenPropertyIds(next);
-      saveGuestHiddenPropertyIds(guestUserKey, next);
+      persistUserPatch({ guestHiddenPropertyIds: next });
       return { success: true };
     },
-    [guestHiddenPropertyIds],
+    [guestHiddenPropertyIds, persistUserPatch, userKey],
   );
 
   const deleteTourSchedule = useCallback(
     (propertyId: string, scheduleId: string) => {
-      const authUser = loadAuthUser();
       const property = registeredProperties.find((p) => p.id === propertyId);
       if (!property) {
-        return { success: false, message: "매물을 찾을 수 없습니다." };
+        return { success: false, message: "투어를 찾을 수 없습니다." };
       }
       const schedule = property.schedules.find((s) => s.id === scheduleId);
       if (!schedule) {
@@ -770,14 +725,14 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
       persistProperties(next);
       return { success: true };
     },
-    [registeredProperties, persistProperties],
+    [registeredProperties, persistProperties, authUser],
   );
 
   const checkIsTourCreator = useCallback(
     (propertyId: string) => {
       const property = registeredProperties.find((p) => p.id === propertyId);
       if (!property) return false;
-      return isTourCreator(property, loadAuthUser());
+      return isTourCreator(property, authUser);
     },
     [registeredProperties],
   );
@@ -789,9 +744,9 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
     ) => {
       const property = registeredProperties.find((p) => p.id === propertyId);
       if (!property) {
-        return { success: false, message: "매물을 찾을 수 없습니다." };
+        return { success: false, message: "투어를 찾을 수 없습니다." };
       }
-      if (!isTourCreator(property, loadAuthUser())) {
+      if (!isTourCreator(property, authUser)) {
         return { success: false, message: "이 투어를 수정할 권한이 없습니다." };
       }
 
@@ -823,7 +778,7 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
       persistProperties(next);
       return { success: true };
     },
-    [registeredProperties, persistProperties],
+    [registeredProperties, persistProperties, authUser],
   );
 
   const completePayment = useCallback(() => {
@@ -840,10 +795,11 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
       return { success: false, message: "이미 마감된 일정입니다." };
     }
 
-    const authUser = loadAuthUser();
-    const userInfo = loadUserInfo();
-    const applicantId =
-      getAuthUserKey(authUser) ?? `guest-anon-${Date.now()}`;
+    if (!userKey) {
+      return { success: false, message: "로그인 후 신청할 수 있습니다." };
+    }
+
+    const applicantId = userKey;
     const participantName =
       userInfo?.name?.trim() ||
       authUser?.name?.trim() ||
@@ -853,7 +809,7 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
         ? userInfo.phone.trim()
         : userInfo?.phone?.trim() || "-";
 
-    const alreadyApplied = appliedBookings.some(
+    const alreadyApplied = allBookings.some(
       (b) =>
         b.scheduleId === selectedScheduleId && b.applicantId === applicantId,
     );
@@ -865,7 +821,7 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
       (p) => p.id === schedule.apartmentId,
     );
     if (!property) {
-      return { success: false, message: "매물 정보를 찾을 수 없습니다." };
+      return { success: false, message: "투어 정보를 찾을 수 없습니다." };
     }
 
     const nextProperties = registeredProperties.map((p) =>
@@ -882,6 +838,7 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
     );
 
     const booking: AppliedBooking = {
+      version: 1,
       id: createApplicationId(),
       applicantId,
       scheduleId: schedule.id,
@@ -903,22 +860,34 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
       listingNote: schedule.listingNote,
     };
 
-    const nextBookings = [...appliedBookings, booking];
+    const nextBookings = [...allBookings, booking];
 
     persistProperties(nextProperties);
-    setAppliedBookings(nextBookings);
-    saveBookings(nextBookings);
+    setAllBookings(nextBookings);
+    saveBookingsStore(nextBookings);
+    trackEvent(
+      "apply_complete",
+      {
+        propertyId: property.id,
+        propertyName: property.name,
+        scheduleId: schedule.id,
+      },
+      "guest",
+    );
     setSelectedScheduleId(null);
     setSelectedPropertyId(null);
-    saveSelectedScheduleId(null);
+    persistUserPatch({ selectedScheduleId: null });
     setApplicationSurveyCompleted(true);
-    saveApplicationSurveyCompleted(true);
+    persistUserPatch({ applicationSurveyCompleted: true });
 
     return { success: true };
   }, [
     selectedScheduleId,
     guestSchedules,
-    appliedBookings,
+    allBookings,
+    userKey,
+    userInfo,
+    authUser,
     registeredProperties,
     persistProperties,
     profile,
@@ -939,7 +908,6 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
       guestSchedules,
       guestHiddenPropertyIds,
       setProfileField,
-      completeHouseholdSurvey,
       selectSchedule,
       clearSelectedSchedule,
       isSurveyComplete,
@@ -955,7 +923,6 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
       setDraftGuideSaveDefault,
       finalizePropertyRegistration,
       confirmHostSchedule,
-      approveOwnerSchedule,
       completeHostSchedule,
       getBookingsForSchedule,
       getCompletedSchedules,
@@ -964,17 +931,7 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
       isTourCreator: checkIsTourCreator,
       updatePropertyTourComponents,
       setActivePropertyId,
-      reviews,
-      bestReviewIds,
-      submitReview,
-      getReviewSummary,
-      getReviewsForHost,
-      hasReviewForBooking,
       isBookingTourCompleted,
-      getPrimaryHostKey,
-      replyToReview,
-      toggleBestReview,
-      suspendReview,
       hideGuestProperty,
       syncGuestHiddenProperties,
     }),
@@ -992,7 +949,6 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
       guestSchedules,
       guestHiddenPropertyIds,
       setProfileField,
-      completeHouseholdSurvey,
       selectSchedule,
       clearSelectedSchedule,
       isSurveyComplete,
@@ -1008,7 +964,6 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
       setDraftGuideSaveDefault,
       finalizePropertyRegistration,
       confirmHostSchedule,
-      approveOwnerSchedule,
       completeHostSchedule,
       getBookingsForSchedule,
       getCompletedSchedules,
@@ -1017,17 +972,7 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
       checkIsTourCreator,
       updatePropertyTourComponents,
       setActivePropertyId,
-      reviews,
-      bestReviewIds,
-      submitReview,
-      getReviewSummary,
-      getReviewsForHost,
-      hasReviewForBooking,
       isBookingTourCompleted,
-      getPrimaryHostKey,
-      replyToReview,
-      toggleBestReview,
-      suspendReview,
       hideGuestProperty,
       syncGuestHiddenProperties,
     ],

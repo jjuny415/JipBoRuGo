@@ -32,9 +32,16 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
+
+# Firebase service account keys (downloaded from console)
+*-firebase-adminsdk-*.json
 
 # vercel
 .vercel
+
+# apartment list runtime cache (seed: data/seoul-apartments.json)
+.cache/
 
 # typescript
 *.tsbuildinfo

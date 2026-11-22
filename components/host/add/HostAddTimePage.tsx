@@ -18,8 +18,11 @@ import {
   hostInactiveTab,
   hostInput,
   hostSecondaryBtn,
+  hostSectionSubtitle,
+  hostSectionTitle,
   hostSoftPanelPadded,
 } from "@/lib/host-ui";
+import { popButton } from "@/lib/pop-ui";
 
 const HOUR_VALUES = Array.from({ length: 12 }, (_, i) => i + 1); // 1~12
 const MINUTE_VALUES = Array.from({ length: 60 }, (_, i) => i); // 0~59
@@ -47,7 +50,8 @@ export function HostAddTimePage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const propertyId = searchParams.get("propertyId");
-  const isExistingProperty = Boolean(propertyId);
+  const fromEdit = searchParams.get("from") === "edit";
+  const isExistingProperty = Boolean(propertyId) && !fromEdit;
 
   const {
     registrationDraft,
@@ -78,9 +82,26 @@ export function HostAddTimePage() {
 
   const existingProperty = propertyId ? getPropertyById(propertyId) : undefined;
   const draftSlots = registrationDraft.pendingSchedules;
+  const existingSlotViews = (existingProperty?.schedules ?? []).map((slot) => ({
+    dateLabel: slot.dateLabel,
+    timeRange: slot.timeRange,
+    removable: false as const,
+  }));
+  const draftSlotViews = draftSlots.map((slot, draftIndex) => ({
+    dateLabel: slot.dateLabel,
+    timeRange: slot.timeRange,
+    removable: true as const,
+    draftIndex,
+  }));
   const displaySlots = isExistingProperty
-    ? (existingProperty?.schedules ?? [])
-    : draftSlots;
+    ? (existingProperty?.schedules ?? []).map((slot) => ({
+        dateLabel: slot.dateLabel,
+        timeRange: slot.timeRange,
+        removable: false as const,
+      }))
+    : fromEdit
+      ? [...existingSlotViews, ...draftSlotViews]
+      : draftSlotViews;
 
   const isStart = editingTarget === "start";
   const activeHour = isStart ? startHour : endHour;
@@ -149,6 +170,11 @@ export function HostAddTimePage() {
   };
 
   const handleRegister = () => {
+    if (fromEdit && propertyId) {
+      router.push(toPath(ROUTES.hostAdd, { propertyId }));
+      return;
+    }
+
     if (isExistingProperty && propertyId) {
       router.push(toPath(ROUTES.hostDetail, { id: propertyId }));
       return;
@@ -162,12 +188,14 @@ export function HostAddTimePage() {
   };
 
   const closeHref =
-    isExistingProperty && propertyId
-      ? toPath(ROUTES.hostDetail, { id: propertyId })
-      : ROUTES.hostAdd;
+    fromEdit && propertyId
+      ? toPath(ROUTES.hostAdd, { propertyId })
+      : isExistingProperty && propertyId
+        ? toPath(ROUTES.hostDetail, { id: propertyId })
+        : ROUTES.hostAdd;
 
   return (
-    <HostFormShell title="임장 시간/장소 설정" closeHref={closeHref}>
+    <HostFormShell title="투어 시간/장소 설정" closeHref={closeHref}>
       <TourDateCalendar
         selectedDate={selectedDate}
         viewYear={viewYear}
@@ -257,11 +285,7 @@ export function HostAddTimePage() {
           >
             {displaySlots.map((slot, index) => (
               <motion.li
-                key={
-                  "id" in slot && slot.id
-                    ? String(slot.id)
-                    : `${slot.timeRange}-${index}`
-                }
+                key={`${slot.dateLabel}-${slot.timeRange}-${index}`}
                 initial={{ opacity: 0, y: -20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ type: "spring", stiffness: 400, damping: 26 }}
@@ -269,10 +293,10 @@ export function HostAddTimePage() {
               >
                 <p>{slot.dateLabel}</p>
                 <p>{slot.timeRange}</p>
-                {!isExistingProperty ? (
+                {slot.removable ? (
                   <button
                     type="button"
-                    onClick={() => removeDraftTimeSlot(index)}
+                    onClick={() => removeDraftTimeSlot(slot.draftIndex)}
                     className="mt-1 text-gray-600 underline"
                   >
                     삭제
@@ -284,29 +308,31 @@ export function HostAddTimePage() {
         ) : null}
       </AnimatePresence>
 
-      <div className={`mb-6 ${hostSoftPanelPadded}`} data-section="4">
-        <label
-          className="mb-2 block text-sm font-extrabold text-primary"
-          htmlFor="meetingPlace"
-        >
+      <div className="mb-6" data-section="4">
+        <label className={`mb-2.5 ${hostSectionTitle}`} htmlFor="meetingPlace">
           미팅 장소
         </label>
-        <input
-          id="meetingPlace"
-          type="text"
-          value={registrationDraft.guideDetail.meetingPlace}
-          onChange={(e) =>
-            updateDraftGuideField("meetingPlace", e.target.value)
-          }
-          placeholder="미팅 장소를 입력하세요"
-          className={hostInput}
-        />
+        <div className={hostSoftPanelPadded}>
+          <p className={`mb-3 ${hostSectionSubtitle}`}>
+            만나기 쉬운 장소를 적어 주세요.
+          </p>
+          <input
+            id="meetingPlace"
+            type="text"
+            value={registrationDraft.guideDetail.meetingPlace}
+            onChange={(e) =>
+              updateDraftGuideField("meetingPlace", e.target.value)
+            }
+            placeholder="미팅 장소를 입력하세요"
+            className={hostInput}
+          />
+        </div>
       </div>
 
       <button
         type="button"
         onClick={handleRegister}
-        className="w-full rounded-xl bg-primary py-4 text-base font-extrabold text-white"
+        className={`w-full py-4 text-base ${popButton}`}
       >
         {isExistingProperty ? "완료" : "등록"}
       </button>

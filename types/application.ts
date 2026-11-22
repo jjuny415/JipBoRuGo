@@ -9,7 +9,7 @@ export interface ParticipantProfile {
   currentResidence: string;
   /** Layout-6 미래주민 프로필 — 목표 거주지 */
   targetResidence: string;
-  /** Layout-3.3 세대 구성 설문 */
+  /** 세대 구성 (레거시 — 입력 UI 제거됨) */
   householdComposition: string;
 }
 

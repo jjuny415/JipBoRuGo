@@ -6,105 +6,110 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { useApp } from "@/components/providers/AppProvider";
 import { BrandHomeLink } from "@/components/layout/BrandHomeLink";
-import type { AppMode } from "@/types/user";
+import { isDisplayNameTaken } from "@/lib/display-name";
+import {
+  popBadge,
+  popButton,
+  popCard,
+  popInput,
+  popSectionTitle,
+} from "@/lib/pop-ui";
 
-const ROLE_OPTIONS: { value: AppMode; label: string; desc: string }[] = [
-  { value: "guest", label: "미래주민", desc: "임장에 참여하고 싶어요" },
-  { value: "host", label: "동네가이드", desc: "임장 물건을 등록·진행해요" },
-  { value: "owner", label: "Owner", desc: "내 집 매도를 맡길래요" },
-];
+const DUPLICATE_NAME_MESSAGE = "중복된 이름이니 다른 이름을 선택해주세요";
 
 export function OnboardingForm() {
-  const { completeOnboarding, authUser } = useApp();
-  const [name, setName] = useState(authUser?.name ?? "");
-  const [role, setRole] = useState<AppMode>("guest");
+  const { completeOnboarding, authUser, userKey } = useApp();
+  const socialName = authUser?.name?.trim() ?? "";
+  const hasSocialName = socialName.length > 0;
+
+  const [name, setName] = useState(socialName);
   const [phone, setPhone] = useState("");
+  const [nameEditable, setNameEditable] = useState(!hasSocialName);
+  const [isChecking, setIsChecking] = useState(false);
 
-  const isValid = name.trim().length > 0 && phone.trim().length > 0;
+  const resolvedName = nameEditable ? name.trim() : socialName;
+  const isValid = resolvedName.length > 0 && phone.trim().length > 0;
 
-  const handleStart = () => {
+  const handleStart = async () => {
     if (!isValid) {
-      alert("이름과 전화번호를 입력해 주세요.");
+      alert(
+        nameEditable || !hasSocialName
+          ? "이름과 전화번호를 입력해 주세요."
+          : "전화번호를 입력해 주세요.",
+      );
       return;
     }
-    completeOnboarding({
-      name: name.trim(),
-      role,
-      phone: phone.trim(),
-    });
+
+    setIsChecking(true);
+    try {
+      const taken = await isDisplayNameTaken(resolvedName, userKey);
+      if (taken) {
+        alert(DUPLICATE_NAME_MESSAGE);
+        setNameEditable(true);
+        if (!nameEditable) {
+          setName("");
+        }
+        return;
+      }
+
+      completeOnboarding({
+        name: resolvedName,
+        role: "guest",
+        phone: phone.trim(),
+      });
+    } finally {
+      setIsChecking(false);
+    }
   };
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col bg-white px-6 pb-10 pt-[max(2rem,env(safe-area-inset-top))]">
       <header className="mb-8 mt-6">
-        <BrandHomeLink className="mb-2" textClassName="text-sm font-bold text-primary/70" />
-        <h1 className="mt-2 text-2xl font-extrabold leading-snug text-primary">
-          처음 오셨네요!
-          <br />
-          기본 정보를 입력해 주세요
+        <BrandHomeLink
+          className="mb-2"
+          textClassName="text-sm font-bold text-primary/70"
+        />
+        <span className={popBadge}>👋 환영해요</span>
+        <h1 className={`mt-3 ${popSectionTitle} text-2xl leading-snug`}>
+          {hasSocialName && !nameEditable ? (
+            <>
+              {socialName}님, 환영해요!
+              <br />
+              마지막으로 기본 정보를 입력해 주세요
+            </>
+          ) : (
+            <>
+              처음 오셨네요!
+              <br />
+              기본 정보를 입력해 주세요
+            </>
+          )}
         </h1>
       </header>
 
       <div className="flex flex-1 flex-col gap-6">
-        <label className="block">
-          <span className="mb-2 block text-sm font-extrabold text-primary">
-            이름
-          </span>
-          <input
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="이름을 입력해 주세요"
-            className="w-full rounded-xl border border-gray-200 bg-gray-100 px-4 py-3 text-sm outline-none focus:border-primary"
-          />
-        </label>
-
-        <div>
-          <span className="mb-2 block text-sm font-extrabold text-primary">
-            기본 역할
-          </span>
-          <div className="flex flex-col gap-2">
-            {ROLE_OPTIONS.map((option) => {
-              const selected = role === option.value;
-              return (
-                <button
-                  key={option.value}
-                  type="button"
-                  onClick={() => setRole(option.value)}
-                  aria-pressed={selected}
-                  className={[
-                    "flex items-center justify-between rounded-xl border-2 px-4 py-3 text-left transition-colors",
-                    selected
-                      ? "border-primary bg-primary/5"
-                      : "border-gray-200 bg-white",
-                  ].join(" ")}
-                >
-                  <span>
-                    <span className="block text-sm font-extrabold text-primary">
-                      {option.label}
-                    </span>
-                    <span className="block text-xs text-gray-500">
-                      {option.desc}
-                    </span>
-                  </span>
-                  <span
-                    className={[
-                      "flex h-5 w-5 items-center justify-center rounded-full border-2",
-                      selected
-                        ? "border-primary bg-primary text-white"
-                        : "border-gray-300",
-                    ].join(" ")}
-                  >
-                    {selected ? "✓" : ""}
-                  </span>
-                </button>
-              );
-            })}
+        {hasSocialName && !nameEditable ? (
+          <div className={`${popCard} px-4 py-3`}>
+            <p className="text-[11px] font-semibold text-gray-500">이름</p>
+            <p className="text-sm font-extrabold text-primary">{socialName}</p>
           </div>
-        </div>
+        ) : (
+          <label className="block">
+            <span className={`mb-2 block ${popSectionTitle} text-sm`}>
+              이름
+            </span>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="이름을 입력해 주세요"
+              className={popInput}
+            />
+          </label>
+        )}
 
         <label className="block">
-          <span className="mb-2 block text-sm font-extrabold text-primary">
+          <span className={`mb-2 block ${popSectionTitle} text-sm`}>
             전화번호
           </span>
           <input
@@ -113,7 +118,7 @@ export function OnboardingForm() {
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             placeholder="010-0000-0000"
-            className="w-full rounded-xl border border-gray-200 bg-gray-100 px-4 py-3 text-sm outline-none focus:border-primary"
+            className={popInput}
           />
         </label>
       </div>
@@ -121,11 +126,11 @@ export function OnboardingForm() {
       <motion.button
         type="button"
         whileTap={{ scale: 0.98 }}
-        onClick={handleStart}
-        disabled={!isValid}
-        className="mt-8 w-full rounded-xl bg-primary py-4 text-base font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-50"
+        onClick={() => void handleStart()}
+        disabled={!isValid || isChecking}
+        className={`mt-8 w-full py-4 text-base disabled:cursor-not-allowed disabled:opacity-50 ${popButton}`}
       >
-        시작하기
+        {isChecking ? "확인 중…" : "시작하기 🎟"}
       </motion.button>
     </div>
   );

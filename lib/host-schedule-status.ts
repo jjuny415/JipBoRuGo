@@ -1,6 +1,7 @@
 // Page: Layout-7.4 — 호스트 일정 대시보드 상태
 
 import { buildListingMeta } from "@/lib/host-utils";
+import { matchesUserKey } from "@/lib/auth-user-key";
 import {
   resolveTourCardPhase,
   type TourCardPhase,
@@ -49,19 +50,17 @@ function toDashboardItem(
 }
 
 export interface HostTourCardGroups {
-  created: HostDashboardScheduleItem[];
   hasApplicants: HostDashboardScheduleItem[];
   approved: HostDashboardScheduleItem[];
   completed: HostDashboardScheduleItem[];
 }
 
-/** Layout-7.4 — 생성자별 투어 카드 4단계 그룹 */
+/** Layout-7.4 — 생성자별 투어 카드 3단계 (모집중 / 승인 완료 / 투어 완료) */
 export function groupHostTourCardsByPhase(
   properties: RegisteredProperty[],
   creatorId: string | null,
 ): HostTourCardGroups {
   const groups: HostTourCardGroups = {
-    created: [],
     hasApplicants: [],
     approved: [],
     completed: [],
@@ -70,14 +69,11 @@ export function groupHostTourCardsByPhase(
   if (!creatorId) return groups;
 
   for (const property of properties) {
-    if (property.creatorId !== creatorId) continue;
+    if (!matchesUserKey(property.creatorId, creatorId)) continue;
 
     for (const schedule of property.schedules) {
       const item = toDashboardItem(property, schedule);
       switch (item.tourCardPhase) {
-        case "created":
-          groups.created.push(item);
-          break;
         case "has_applicants":
           groups.hasApplicants.push(item);
           break;
@@ -104,7 +100,6 @@ export function groupHostSchedulesForDashboard(
       .map((schedule) => toDashboardItem(property, schedule)),
   );
   return {
-    posted: all.filter((i) => i.tourCardPhase === "created"),
     awaitingApproval: all.filter((i) => i.tourCardPhase === "has_applicants"),
     approved: all.filter((i) => i.tourCardPhase === "approved"),
   };

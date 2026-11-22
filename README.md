@@ -1,6 +1,6 @@
 # 집보러GO (ZipBoRuGo)
 
-주거 임장 플랫폼 MVP — 모바일 웹 PWA 기반. **호스트(Host)** 와 **참여자(Participant)** 가 임장 매물을 공유합니다.
+동네 경험·투어 플랫폼 MVP — 모바일 웹 PWA 기반. **동네가이드**와 **미래주민**이 함께하는 라이프 체험 투어입니다.
 
 ## 기술 스택
 
@@ -33,11 +33,11 @@ Chrome DevTools → **Application** → Service Workers / Manifest 에서 등록
 | 경로 | 설명 |
 |------|------|
 | `/` | 메인 (Layout-3) |
-| `/detail` | 매물 상세 (추후) |
-| `/apply` | Layout-5 신청 설문 |
-| `/apply/terms` | Layout-5.1 약관·결제 |
+| `/detail` | 투어 상세 |
+| `/apply` | → `/apply/payment` 직행 |
+| `/apply/payment` | Layout-5.2 티켓 발급 |
 | `/mypage` | Layout-6 마이페이지 |
-| `/host/register` | 호스트 등록 (추후) |
+| `/host/add` | 동네가이드 투어 등록 |
 
 ## 폴더 구조
 
@@ -47,9 +47,10 @@ app/                    # App Router 페이지
 components/
   layout/               # Header, BottomTabBar, AppShell
   main/                 # 메인 화면 UI
-  providers/            # 전역 상태 (호스트/참여자, 매물 목록)
+  experience/           # 경험 카드·히어로·타임라인
+  providers/            # 전역 상태 (미래주민/동네가이드, 투어 목록)
   ui/                   # 공통 UI
-lib/                    # 상수, storage, 샘플 데이터
+lib/                    # 상수, storage, pop-ui 토큰
 types/                  # Property, UserRole 등
 public/
   icons/                # PWA 아이콘
@@ -58,20 +59,15 @@ public/
 
 ## 참여자 플로우 (Layout-4 → 6)
 
-1. `/detail` — 아파트 상세·임장 일정 (0/5명 선착순)
-2. **집보러 GO** → `/apply` — 설문 4문항 (ApplicationContext 저장)
-3. **다음** → `/apply/terms` — 약관 동의 후 2,900원 결제
-4. `/mypage` — 프로필·신청 일정 실시간 반영
-
-```bash
-npm install framer-motion
-```
+1. `/detail` — 투어 상세·참여 가능 일정
+2. **GO** → `/apply/payment` — 보딩패스·티켓 발급
+3. `/mypage?view=schedule` — 신청한 투어
 
 ## 메인 화면 동작 (MVP)
 
-1. **참여자 모드** (기본): 매물이 없으면 기획안 Layout-3.1처럼 빈 리스트.
-2. **호스트 모드** 토글 → **매물 Add (샘플)** 으로 마포프레스티지자이 카드 추가.
-3. **참여자 모드**로 돌아가면 추가된 카드를 확인 (Layout-3.2).
+1. **미래주민** (기본): 투어가 없으면 Layout-3.1처럼 빈 리스트 + CTA.
+2. **동네가이드** 모드 → **투어 일정 만들기**로 경험 투어 등록.
+3. **미래주민**으로 돌아가면 등록된 투어 카드 확인 (Layout-3.2).
 
 데이터는 `localStorage`에 저장되어 새로고침 후에도 유지됩니다.
 

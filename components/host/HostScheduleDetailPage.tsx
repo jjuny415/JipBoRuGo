@@ -6,19 +6,19 @@
 import { useSearchParams } from "next/navigation";
 import { AppShell } from "@/components/layout/AppShell";
 import {
-  HostImjangScheduleCard,
+  HostTourScheduleCard,
   HOST_CARD_ACTION_CLASS,
-} from "@/components/host/HostImjangScheduleCard";
+} from "@/components/host/HostTourScheduleCard";
 import { HostPropertyMediaCarousel } from "@/components/host/HostPropertyMediaCarousel";
 import { HostTourRecruitmentHeader } from "@/components/host/HostTourRecruitmentHeader";
 import { useApplication } from "@/components/providers/ApplicationProvider";
 import { buildListingMeta } from "@/lib/host-utils";
 import { formatConstructionInfo } from "@/lib/apartment-sample";
-import { resolveTourCardPhase } from "@/lib/tour-card";
 import { PageTransition } from "@/components/ui/PageTransition";
 import { AppLink } from "@/components/ui/AppLink";
 import { ROUTES } from "@/lib/constants";
 import { toPath } from "@/lib/paths";
+import { popButton, popEmptyState } from "@/lib/pop-ui";
 
 export function HostScheduleDetailPage() {
   const searchParams = useSearchParams();
@@ -41,11 +41,8 @@ export function HostScheduleDetailPage() {
     return (
       <AppShell>
         <div className="flex flex-1 flex-col items-center justify-center gap-4 py-12 text-center">
-          <p className="text-sm text-gray-600">매물을 찾을 수 없습니다.</p>
-          <AppLink
-            href={ROUTES.home}
-            className="rounded-lg bg-primary px-5 py-2.5 text-sm font-bold text-white"
-          >
+          <p className="text-sm text-gray-600">투어를 찾을 수 없습니다.</p>
+          <AppLink href={ROUTES.home} className={`px-5 py-2.5 ${popButton}`}>
             메인으로
           </AppLink>
         </div>
@@ -58,7 +55,7 @@ export function HostScheduleDetailPage() {
   const canManage = isTourCreator(property.id);
 
   const confirmHref = (scheduleId: string) =>
-    toPath(ROUTES.hostScheduleConfirm, {
+    toPath(ROUTES.tourScheduleDetail, {
       propertyId: property.id,
       scheduleId,
     });
@@ -68,8 +65,7 @@ export function HostScheduleDetailPage() {
       <PageTransition className="pb-4">
         {/* Section 1: Media Carousel */}
         <HostPropertyMediaCarousel
-          imageUrl={property.imageUrl}
-          photoUrl={property.photoUrl}
+          property={property}
           alt={`${property.name} 단지`}
         />
 
@@ -88,7 +84,7 @@ export function HostScheduleDetailPage() {
           </p>
           {property.creatorName ? (
             <p className="text-xs text-gray-500">
-              동네가이드 · {property.creatorName}
+              동네 선배 · {property.creatorName}
             </p>
           ) : null}
         </section>
@@ -103,7 +99,7 @@ export function HostScheduleDetailPage() {
         {/* Section 4: Tour Schedule Cards */}
         <section data-section="4" aria-label="Section 4 — 투어 일정">
           {scheduleCount === 0 ? (
-            <p className="rounded-xl border border-dashed border-sky-200 py-8 text-center text-sm text-gray-500">
+            <p className={popEmptyState}>
               아직 모집 중인 투어가 없어요.
               <br />
               오른쪽 <span className="font-semibold text-primary">투어 일정 생성</span>
@@ -114,24 +110,19 @@ export function HostScheduleDetailPage() {
               {availableSchedules.map((schedule) => {
                 const listing = buildListingMeta(property);
                 return (
-                  <HostImjangScheduleCard
+                  <HostTourScheduleCard
                     key={schedule.id}
                     propertyName={property.name}
                     dateLabel={schedule.dateLabel}
                     timeRange={schedule.timeRange}
-                    agencyLabel={listing.agencyLabel}
-                    tourCourse={listing.unitSummary}
-                    listingNote={listing.listingNote}
-                    tourCardPhase={resolveTourCardPhase(schedule)}
-                    creatorName={property.creatorName}
+                    tourNote={listing.listingNote}
                     action={
                       canManage ? (
                         <AppLink
                           href={confirmHref(schedule.id)}
                           className={HOST_CARD_ACTION_CLASS}
                         >
-                          신청자 현황
-                          <br />({schedule.enrolledCount}/{schedule.capacity}명)
+                          신청 {schedule.enrolledCount}명/{schedule.capacity}명
                         </AppLink>
                       ) : undefined
                     }

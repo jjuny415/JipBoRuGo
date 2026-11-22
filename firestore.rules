@@ -1,0 +1,78 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isSelf(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // 운영자 — Admin 대시보드 계정 (.env.local ADMIN_EMAILS와 동기화)
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email == 'jjuny415@gmail.com';
+    }
+
+    // 매물 creatorId == auth.uid (Reviews hostKey / Bookings propertyId)
+    function isPropertyCreator(propertyId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/Properties/$(propertyId))
+        && get(/databases/$(database)/documents/Properties/$(propertyId)).data.creatorId
+           == request.auth.uid;
+    }
+
+    // users/{userKey} — 본인 또는 운영자
+    match /users/{userId} {
+      allow read: if isSelf(userId) || isAdmin();
+      allow create, update, delete: if isSelf(userId);
+    }
+
+    // Properties/{propertyId} — 로그인 사용자 조회, creator만 write
+    match /Properties/{propertyId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.creatorId == request.auth.uid;
+      allow update, delete: if isSignedIn()
+        && (resource.data.creatorId == request.auth.uid || isAdmin());
+    }
+
+    // Bookings/{bookingId}
+    // read: 전체 조회 — 앱이 collection sync + 호스트 신청자 목록에 사용 (MVP)
+    match /Bookings/{bookingId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.applicantId == request.auth.uid;
+      allow update: if isAdmin()
+        || (isSignedIn() && resource.data.applicantId == request.auth.uid)
+        || isPropertyCreator(resource.data.propertyId);
+      allow delete: if isAdmin();
+    }
+
+    // Reviews/{reviewId}
+    match /Reviews/{reviewId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn();
+      allow update: if isAdmin() || isPropertyCreator(resource.data.hostKey);
+      allow delete: if isAdmin();
+    }
+
+    // apartmentPhotos/{kaptCode} — 누구나 조회(커버), 쓰기는 Admin API만
+    match /apartmentPhotos/{kaptCode} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // events — 기록은 Admin API(Admin SDK), 조회는 운영자만
+    match /events/{eventId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

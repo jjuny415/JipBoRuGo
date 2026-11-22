@@ -1,22 +1,36 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #1a1a1a;
-  --primary: #e91e63;
-  --sky-accent: #add8e6;
-  --sky-soft: #e8f4fc;
-  --soft-black: color-mix(in srgb, #000000 95%, #808080 5%);
+  /* scoop 감성 — 따뜻한 오렌지·옐로·크림 */
+  --background: #fff7f0;
+  --foreground: #2a2118;
+  --primary: #ff5a1f;
+  --primary-deep: #e6450f;
+  --accent: #ffe566;
+  --accent-ink: #7a5a00;
+  --sky-accent: #ffe566;
+  --sky-soft: #ffe8dc;
+  --mint-soft: #d8f3f0;
+  --soft-black: #2a2118;
+  --surface: #ffffff;
+  --muted: #8a7a6c;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-primary: var(--primary);
+  --color-primary-deep: var(--primary-deep);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
   --color-sky-accent: var(--sky-accent);
   --color-sky-soft: var(--sky-soft);
+  --color-mint-soft: var(--mint-soft);
   --color-soft-black: var(--soft-black);
+  --color-surface: var(--surface);
+  --color-muted: var(--muted);
   --font-sans: var(--font-noto-sans-kr), system-ui, sans-serif;
+  --font-display: var(--font-jua), var(--font-noto-sans-kr), system-ui, sans-serif;
 }
 
 body {
@@ -24,4 +38,39 @@ body {
   color: var(--foreground);
   font-family: var(--font-noto-sans-kr), system-ui, -apple-system, sans-serif;
   -webkit-tap-highlight-color: transparent;
+  letter-spacing: -0.01em;
+}
+
+h1,
+h2,
+.font-display {
+  font-family: var(--font-jua), var(--font-noto-sans-kr), system-ui, sans-serif;
+  letter-spacing: -0.02em;
+}
+
+@keyframes pop-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.96) translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.pop-in {
+  animation: pop-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* 브랜드 로고 텍스트 — scoop 식 노란 그림자 */
+.brand-wordmark {
+  color: var(--primary);
+  text-shadow: 2px 2px 0 var(--accent);
+}
+
+.brand-underline {
+  background-image: linear-gradient(transparent 70%, var(--accent) 70%);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
 }

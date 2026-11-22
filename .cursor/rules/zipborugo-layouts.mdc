@@ -5,6 +5,12 @@ alwaysApply: true
 
 # ZipBoRuGo Layout Registry
 
+**핵심 4기능만 유지**
+1. 단지 구경
+2. 거주민이 삶의 컨셉에 맞는 소개 코스 열기
+3. 유저가 그 코스에 지원
+4. 만나서 아파트 투어
+
 **신규 Layout 추가·변경 시 필수 작업**
 1. `lib/layouts.ts`의 `LAYOUT_REGISTRY` 갱신
 2. 이 rule 파일(`zipborugo-layouts.mdc`)의 표 갱신
@@ -14,68 +20,40 @@ alwaysApply: true
 
 | Layout | 경로 | 주요 컴포넌트 |
 |--------|------|---------------|
-| 1 | `/` (게이트) | OnboardingForm — 최초 정보 입력(역할/전화, 이름은 로그인에서 prefill) |
+| 1 | `/` (게이트) | OnboardingForm — 최초 정보 입력(전화, 이름은 로그인에서 prefill) |
 | 2 | `/login` (게이트) | LoginPage — 간편 로그인(구글/카카오/네이버) |
 | 3 | `/` | MainPage |
-| 3.1 | `/` | PropertyList — 빈 리스트 |
-| 3.2 | `/` | PropertyCard — 단지 카드 |
-| 3.3 | `/` | HouseholdSurveyModal |
-| 4 | `/detail` | DetailPage, ImjangScheduleCard |
-| 4.1 | `/mypage?view=schedule` | ScheduleDashboardSection |
-| 5 | `/apply` | ApplicationPage (첫 신청만) |
-| 5.1 | `/apply/terms` | TermsPage (7,900원 취소선→0원) |
-| 5.2 | `/apply/payment` | PaymentPage (밀어서 결제) |
-| 6 | `/mypage?view=profile` | GuestProfileSection |
-| 6.2 | `/mypage/review/write` | ReviewWritePage |
-| 6.2.1 | `/mypage/review` | ReviewListPage |
-| 6.3 | `/` (헤더) | ModeDropdown (미래주민/오너/동네가이드) |
-| 7.1 | `/` (동네가이드) | HostMainList, HostPropertyCard |
-| 7.1.1 | `/host/add` | HostAddPage (임장 물건 등록) |
-| 7.1.2 | `/host/add/time` | HostAddTimePage (임장 시간/장소 설정) |
-| 7.2 | `/host/detail` | HostScheduleDetailPage — S1 미디어 캐러셀 / S2 단지 정보 / S3 투어 모집 헤더 / S4 일정 카드 |
-| 7.3 | `/host/schedule/confirm` | HostScheduleConfirmPage (일정 확정) |
-| 7.4 | `/mypage?view=schedule` (동네가이드) | HostScheduleDashboardSection |
-| 8 | `/mypage?view=profile` (동네가이드) | HostProfileSection |
-| 9 | `/` (오너) | OwnerMainList — 빈 리스트 |
-| 9.1 | `/` (오너) | OwnerMainList — 매도 응원 CTA 카드 |
-| 9.2 | `/` (오너) | OwnerMainList — 매물 공개 수락 |
-| 9.3 | `/mypage?view=schedule` (오너) | OwnerScheduleDashboardSection |
-| 9.4 | `/mypage?view=profile` (오너) | OwnerProfileSection |
-| 9.5 | `/mypage?view=profile` (오너) | OwnerPropertyReportSection |
+| 3.1 | `/` | PropertyList — 빈 리스트(경험 투어 안내) |
+| 3.2 | `/` | GuestTourFeed — 세로 스냅 단지 카드 피드(다음 단지 힌트, 한 칸씩 넘김) + CTA「동네 주민과 투어 가기」 |
+| 4 | `/detail` | DetailPage, TourExperienceHero, TourScheduleCard |
+| 4.1 | `/mypage?view=schedule` | ScheduleDashboardSection (신청한 투어) |
+| 4.2 | `/mypage/tour` | TourScheduleDetailPage (개설·신청 공존 일정 디테일) |
+| 5 | `/apply` | → `/apply/payment` 직행 |
+| 5.2 | `/apply/payment` | PaymentPage (보딩패스·밀어서 티켓 발급) |
+| 6 | `/mypage?view=profile` | GuestProfileSection (이름·로그아웃만) |
+| 6.3 | `/` (헤더) | WriteTourButton —「투어 만들기」→ 7.1.1 |
+| 7.1.1 | `/host/add` | HostAddPage (투어 코스 등록) |
+| 7.1.2 | `/host/add/time` | HostAddTimePage (시간/장소) |
+| 7.2 | `/host/detail` | HostScheduleDetailPage |
+| 7.3 | `/host/schedule/confirm` | → `/mypage/tour` 직행 (4.2 통합) |
+| 7.4 | `/mypage?view=schedule&tab=opened` | HostScheduleDashboardSection (내가 연 투어) |
 
 ## 플로우 규칙
 
-- **2 → 1 (Auth Gate)**: `OnboardingGate`가 ① 미로그인이면 `LoginPage`(Layout 2) ② 로그인됐지만 `userInfo` 없으면 `OnboardingForm`(Layout 1) ③ 둘 다 완료면 메인. `/auth/*`(카카오 콜백)은 게이트 통과
-- **2 (Login)**: 구글=Firebase `signInWithPopup`, 카카오=REST OAuth(`/auth/kakao/callback` → `/api/auth/kakao`), 네이버=REST OAuth(`/auth/naver/callback` → `/api/auth/naver`, state 검증·키 입력 후 동작). 결과 `AuthUser`를 `localStorage('zipborugo:auth-user')`에 저장
-- **1 (Onboarding)**: 로그인 후 `userInfo` 없으면 정보 입력(이름 prefill) → `localStorage('userInfo')` 저장 → 기본 역할 모드로 진입. 재접속 시 자동 로그인
-- **4 → 4.1**: Layout 4 신청 완료 시 일정 대시보드에 카드 생성
-- **4.1 섹션**: 승인대기 / 확정 / 완료 (제목 항상 표시, 0건이어도)
-- **완료 → 6.2**: 리뷰 쓰기 버튼으로 Review 슬라이드업
-- **5**: 첫 신청만 설문, 이후 `/apply/terms` 직행
-- **5.1 → 5.2 → 결제완료 → 4.1**
+- **2 → 1 (Auth Gate)**: 미로그인 → LoginPage / 로그인+미온보딩 → OnboardingForm / 완료 → 메인. `/auth/*`는 게이트 통과
+- **구경**: 3.2 피드 → 4 상세
+- **지원**: 4 → 5.2 → 4.1 → 4.2
+- **코스 열기**: 6.3 → 7.1.1 → 7.1.2 → 등록 → 7.2 → 7.4 (확정은 4.2)
+- **일정 카드**: 신청·개설 모두 → 4.2 `/mypage/tour` (한 계정에 역할 공존)
+- **모드**: 단일. 호스트/게스트 분리 없음. `appMode`는 `"guest"` 고정(분석 태깅용)
 
-## 동네가이드 플로우 (Layout 7.x)
+## 삭제된 것 (핵심 밖)
 
-- **7.1**: 동네가이드 메인 — LIST, 단지 카드, `임장 일정 N건`
-- **7.1.1 → 7.1.2**: 물건 등록 → 시간/장소 설정 → 7.1.1 복귀 → **등록** → 7.2
-- **7.2**: `신청가능한 임장 일정 N건`, **신청자 확인 (N/M명)** → 7.3
-- **7.3**: 요약 카드 + **신청자** 팀 색상 그룹 + **일정 확정** → `host_confirmed`
-- **7.4**: 일정 탭 — 생성자(`creatorId`) 본인 투어만 표시 · 4단계 상태(생성완료/신청접수/승인완료/투어완료) · 신청자 현황 → 7.3 · 생성완료 단계만 삭제 가능
-- **8**: 프로필 탭 — **부동산 전문가**, 임장·리뷰·매너, Phone / Meeting Location / 한 줄 노트
-
-## 오너 플로우 (Layout 9.x)
-
-- **9**: 오너 메인 빈 리스트 + 미래주민과 동일 인사말
-- **9.1**: 승인 대기 없을 때 — **매도 응원** CTA 카드
-- **9.2**: `host_confirmed` 일정 있을 때 — **매물 공개 수락** → `confirmed`
-- **9.3**: 일정 탭 — 승인 대기 / 확정 / 완료 (리뷰 쓰기 → 6.2)
-- **9.4**: 프로필 탭 — 부동산 전문가, Phone / Meeting Location / 한 줄 노트
-- **9.5**: 프로필 하단 — **매물 REPORT** + 항목별 막대 차트
-
-## 모드
-
-- **미래주민** / **동네가이드** — `ModeDropdown` (Layout 6.3)
-- **Owner**: 코드(`AppMode`·Layout 9.x)는 유지하되 현재 `ModeDropdown`에서 숨김 처리(노출 안 됨)
+- 리뷰 작성·목록·점수 (구 6.2 / 6.2.1)
+- 관리자 대시보드·CSV·단지 포토 관리 (구 Layout 10)
+- 신청 설문(이사 의지·주거·연령·소득)
+- 매너 약관(구 5.1 `/apply/terms`)
+- 가구 형태 팝업, 이중 모드
 
 ## 코드 주석 규칙
 

@@ -1,10 +1,11 @@
 "use client";
 
-// Page: Layout-3~7.1 / Layout-6 / Layout-8 — 하단 탭 바 (홈·일정·프로필)
+// Page: Layout-3 / Layout-4.1 / Layout-6 — 하단 탭 바 (홈·일정·프로필)
 
 import { usePathname, useSearchParams } from "next/navigation";
 import { ROUTES } from "@/lib/constants";
 import { AppLink } from "@/components/ui/AppLink";
+import { popNavTab, popNavTabActive } from "@/lib/pop-ui";
 
 const tabs = [
   { href: ROUTES.home, label: "홈" },
@@ -50,7 +51,7 @@ export function BottomTabBar() {
 
   return (
     <nav
-      className="sticky bottom-0 z-20 border-t border-gray-100 bg-white px-6 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2"
+      className="sticky bottom-0 z-20 border-t border-primary/8 bg-background/95 px-6 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-md"
       aria-label="하단 탭 내비게이션"
     >
       <div className="grid grid-cols-3 gap-1">
@@ -67,10 +68,7 @@ export function BottomTabBar() {
             <AppLink
               key={tab.label}
               href={tab.href}
-              className={[
-                "flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-bold transition-colors",
-                isActive ? "text-primary" : "text-gray-400",
-              ].join(" ")}
+              className={[popNavTab, isActive ? popNavTabActive : ""].join(" ")}
               aria-current={isActive ? "page" : undefined}
             >
               <TabIcon label={tab.label} />

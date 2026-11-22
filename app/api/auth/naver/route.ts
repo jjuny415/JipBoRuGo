@@ -2,6 +2,7 @@
 
 import { NextResponse } from "next/server";
 import type { AuthUser } from "@/types/auth";
+import { buildAuthLoginResponse } from "@/lib/auth-oauth-response";
 
 export const runtime = "nodejs";
 
@@ -94,7 +95,7 @@ export async function POST(request: Request) {
       photoURL: profile.profile_image ?? "",
     };
 
-    return NextResponse.json(authUser);
+    return NextResponse.json(await buildAuthLoginResponse(authUser));
   } catch (error) {
     console.error("네이버 로그인 처리 실패:", error);
     return NextResponse.json(

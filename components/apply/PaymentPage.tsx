@@ -15,6 +15,7 @@ import {
   TOUR_FEE_AMOUNT,
   TOUR_OPEN_EVENT_DISCOUNT,
 } from "@/lib/constants";
+import { popBadge, popCard, popSectionTitle } from "@/lib/pop-ui";
 
 export function PaymentPage() {
   const router = useRouter();
@@ -48,93 +49,110 @@ export function PaymentPage() {
   return (
     <AppShell showBottomTabs={false}>
       <PageTransition className="pb-32">
-        <section className="mb-6 space-y-3 text-xs leading-relaxed text-gray-700">
-          <h2 className="text-xl font-extrabold text-primary">
-            집보러GO의 매너 약관에 동참해주세요!
-          </h2>
-          <p>
-            매너 있는 임장 참여자가 되어 주세요. 무단 촬영·소음·훼손 등은
-            삼가해 주세요.
-          </p>
-          <p>
-            임장메이트의 안내를 따르지 않거나 비매너 행동이 확인될 경우 즉시
-            퇴장 및 이용 제한이 될 수 있습니다.
+        <section className="mb-5 space-y-2">
+          <span className={popBadge}>🎟 보딩패스</span>
+          <h2 className={popSectionTitle}>투어 티켓 발급</h2>
+          <p className="text-[13px] leading-relaxed text-muted">
+            매너 있는 투어 참여자가 되어 주세요. 무단 촬영·소음·훼손 등은
+            삼가해 주세요. 동네 선배의 안내를 따르지 않으면 이용이 제한될 수
+            있습니다.
           </p>
         </section>
 
-        <div className="rounded-xl bg-gray-700 p-4 text-white">
-          <div className="mb-4 flex items-center justify-between">
-            <span className="text-lg font-extrabold text-primary">
-              {totalCharge.toLocaleString("ko-KR")}원
-            </span>
-            <div className="flex items-center gap-2 text-xs">
-              <span>참가 총 인원 수</span>
-              <button
-                type="button"
-                onClick={() => setParticipants((n) => Math.max(1, n - 1))}
-                className="flex h-6 w-6 items-center justify-center rounded bg-white/20"
-              >
-                −
-              </button>
-              <span className="font-bold">{participants}</span>
-              <button
-                type="button"
-                onClick={() => setParticipants((n) => n + 1)}
-                className="flex h-6 w-6 items-center justify-center rounded bg-white/20"
-              >
-                +
-              </button>
+        <div className={`${popCard} mb-6 overflow-hidden p-0`}>
+          <div className="bg-gradient-to-br from-primary to-primary-deep px-5 py-4 text-white">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold tracking-wide opacity-90">
+                ZipBoRuGo Tour Ticket
+              </span>
+              <span className="text-xl" aria-hidden>
+                🎟
+              </span>
             </div>
+            <p className="mt-1 font-display text-[1.75rem] leading-none">
+              {totalCharge.toLocaleString("ko-KR")}원
+            </p>
           </div>
 
-          <dl className="space-y-1.5 text-[11px] text-gray-200">
-            <div className="flex justify-between">
-              <dt>
-                임장비 {TOUR_FEE_AMOUNT.toLocaleString("ko-KR")}원 ×{" "}
-                {participants}명
-              </dt>
-              <dd>{feeTotal.toLocaleString("ko-KR")}원</dd>
+          <div className="space-y-4 px-5 py-5">
+            <div className="flex items-center justify-between text-[13px]">
+              <span className="font-medium text-muted">참가 총 인원</span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setParticipants((n) => Math.max(1, n - 1))}
+                  className="flex h-8 w-8 items-center justify-center rounded-full bg-sky-soft text-sm font-bold text-primary"
+                >
+                  −
+                </button>
+                <span className="min-w-[1.5rem] text-center text-[15px] font-bold text-soft-black">
+                  {participants}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setParticipants((n) => n + 1)}
+                  className="flex h-8 w-8 items-center justify-center rounded-full bg-sky-soft text-sm font-bold text-primary"
+                >
+                  +
+                </button>
+              </div>
             </div>
-            <div className="flex justify-between text-sky-300">
-              <dt>[OPEN EVENT] 할인</dt>
-              <dd>-{discount.toLocaleString("ko-KR")}원</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt>[No Show] 예약금</dt>
-              <dd>{deposit.toLocaleString("ko-KR")}원</dd>
-            </div>
-            <dd className="text-[10px] text-gray-400">
-              - 예약금은 No Show 확인 후 100% 환급.
-            </dd>
-          </dl>
 
-          <div className="mt-4 space-y-1 border-t border-white/20 pt-3 text-xs">
-            <div className="flex justify-between">
-              <span>지불 금액</span>
-              <span>{payAmount.toLocaleString("ko-KR")}원</span>
-            </div>
-            <div className="flex justify-between">
-              <span>예약금</span>
-              <span>{deposit.toLocaleString("ko-KR")}원</span>
-            </div>
-            <div className="flex justify-between font-extrabold text-primary">
-              <span>총 결제 금액</span>
-              <span>{totalCharge.toLocaleString("ko-KR")}원</span>
+            <dl className="space-y-2 text-[12px] text-muted">
+              <div className="flex justify-between">
+                <dt>
+                  투어 참가비 {TOUR_FEE_AMOUNT.toLocaleString("ko-KR")}원 ×{" "}
+                  {participants}명
+                </dt>
+                <dd className="font-medium text-soft-black">
+                  {feeTotal.toLocaleString("ko-KR")}원
+                </dd>
+              </div>
+              <div className="flex justify-between text-primary">
+                <dt>[OPEN EVENT] 할인</dt>
+                <dd className="font-semibold">
+                  -{discount.toLocaleString("ko-KR")}원
+                </dd>
+              </div>
+              <div className="flex justify-between">
+                <dt>[No Show] 예약금</dt>
+                <dd className="font-medium text-soft-black">
+                  {deposit.toLocaleString("ko-KR")}원
+                </dd>
+              </div>
+              <p className="text-[11px] text-muted/80">
+                예약금은 No Show 확인 후 100% 환급됩니다.
+              </p>
+            </dl>
+
+            <div className="space-y-2 border-t border-primary/10 pt-4 text-[13px]">
+              <div className="flex justify-between text-muted">
+                <span>지불 금액</span>
+                <span className="font-medium text-soft-black">
+                  {payAmount.toLocaleString("ko-KR")}원
+                </span>
+              </div>
+              <div className="flex justify-between font-bold text-soft-black">
+                <span>총 결제 금액</span>
+                <span className="text-primary">
+                  {totalCharge.toLocaleString("ko-KR")}원
+                </span>
+              </div>
             </div>
           </div>
         </div>
 
         <div className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-0 right-0 z-30 mx-auto max-w-lg px-5">
-          <div className="relative h-14 overflow-hidden rounded-full bg-gray-100 shadow-inner">
+          <div className="relative h-14 overflow-hidden rounded-full bg-white shadow-[0_8px_20px_rgba(255,90,31,0.18)] ring-1 ring-primary/10">
             <motion.div
-              className="absolute inset-y-0 left-0 rounded-full bg-primary/25"
+              className="absolute inset-y-0 left-0 rounded-full bg-primary/15"
               style={{ width: `calc(${slideProgress}% + 3.5rem)` }}
             />
             <p
-              className="pointer-events-none absolute inset-0 flex items-center justify-center pl-10 text-sm font-bold text-primary"
+              className="pointer-events-none absolute inset-0 flex items-center justify-center pl-10 text-sm font-bold text-soft-black"
               style={{ opacity: Math.max(0, 1 - slideProgress / 50) }}
             >
-              밀어서 결제하기
+              밀어서 티켓 받기 🎟
             </p>
             <input
               type="range"
@@ -144,7 +162,7 @@ export function PaymentPage() {
               onChange={(e) => handleSlide(Number(e.target.value))}
               disabled={isPaying}
               className="slide-to-pay absolute inset-0 z-10 h-full w-full cursor-grab bg-transparent disabled:cursor-default"
-              aria-label="밀어서 결제하기"
+              aria-label="밀어서 티켓 받기"
             />
           </div>
         </div>
@@ -174,8 +192,9 @@ export function PaymentPage() {
           width: 3rem;
           margin-left: 0.25rem;
           border-radius: 9999px;
+          border: none;
           background: var(--primary);
-          box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+          box-shadow: 0 8px 20px rgba(255, 90, 31, 0.35);
           background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='9 6 15 12 9 18'/%3E%3C/svg%3E");
           background-repeat: no-repeat;
           background-position: center;
@@ -187,7 +206,7 @@ export function PaymentPage() {
           border: none;
           border-radius: 9999px;
           background: var(--primary);
-          box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+          box-shadow: 0 8px 20px rgba(255, 90, 31, 0.35);
           background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='9 6 15 12 9 18'/%3E%3C/svg%3E");
           background-repeat: no-repeat;
           background-position: center;

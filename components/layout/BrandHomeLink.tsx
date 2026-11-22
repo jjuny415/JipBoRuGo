@@ -6,7 +6,7 @@ import Image from "next/image";
 import type { ReactNode } from "react";
 import { AppLink } from "@/components/ui/AppLink";
 import { APP_NAME, ROUTES } from "@/lib/constants";
-import { useModeSwitch } from "@/hooks/useModeSwitch";
+import { useLeaveConfirm } from "@/hooks/useLeaveConfirm";
 
 interface BrandHomeLinkProps {
   showName?: boolean;
@@ -20,10 +20,10 @@ export function BrandHomeLink({
   showName = true,
   iconSize = 28,
   className = "",
-  textClassName = "text-xl font-extrabold tracking-tight text-primary",
+  textClassName = "font-display text-2xl brand-wordmark",
   children,
 }: BrandHomeLinkProps) {
-  const { confirmLeaveIfNeeded } = useModeSwitch();
+  const confirmLeaveIfNeeded = useLeaveConfirm();
 
   return (
     <AppLink
@@ -41,7 +41,7 @@ export function BrandHomeLink({
         alt=""
         width={iconSize}
         height={iconSize}
-        className="shrink-0 rounded-lg"
+        className="shrink-0 rounded-2xl"
         priority
       />
       {children ??

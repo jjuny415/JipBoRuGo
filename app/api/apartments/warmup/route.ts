@@ -11,6 +11,7 @@ export async function GET() {
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error("단지 목록 사전 적재 실패:", error);
-    return NextResponse.json({ ok: false }, { status: 502 });
+    // 번들 시드가 있으면 검색은 동작 — warmup 실패만으로 502 내지 않음
+    return NextResponse.json({ ok: false, warning: "background_refresh_failed" });
   }
 }

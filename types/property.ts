@@ -1,4 +1,4 @@
-export type TourMateType = "공인중개사" | "실거주자" | "공인중개사/실거주자";
+export type TourMateType = "동네 선배" | "실거주자" | "동네 선배/실거주자";
 
 export type PropertyStatus = "recruiting" | "closed";
 

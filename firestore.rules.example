@@ -1,0 +1,72 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isSelf(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email == 'jjuny415@gmail.com';
+    }
+
+    function isPropertyCreator(propertyId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/Properties/$(propertyId))
+        && get(/databases/$(database)/documents/Properties/$(propertyId)).data.creatorId
+           == request.auth.uid;
+    }
+
+    match /users/{userId} {
+      allow read: if isSelf(userId) || isAdmin();
+      allow create, update, delete: if isSelf(userId);
+    }
+
+    match /Properties/{propertyId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.creatorId == request.auth.uid;
+      allow update, delete: if isSignedIn()
+        && (resource.data.creatorId == request.auth.uid || isAdmin());
+    }
+
+    match /Bookings/{bookingId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.applicantId == request.auth.uid;
+      allow update: if isAdmin()
+        || (isSignedIn() && resource.data.applicantId == request.auth.uid)
+        || isPropertyCreator(resource.data.propertyId);
+      allow delete: if isAdmin();
+    }
+
+    match /Reviews/{reviewId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn();
+      allow update: if isAdmin() || isPropertyCreator(resource.data.hostKey);
+      allow delete: if isAdmin();
+    }
+
+    match /events/{eventId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    match /apartmentPhotos/{kaptCode} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
+
+// 배포: firebase deploy --only firestore:rules --project jipborugo
+// Admin 이메일 변경 시 isAdmin()과 .env.local ADMIN_EMAILS를 함께 수정

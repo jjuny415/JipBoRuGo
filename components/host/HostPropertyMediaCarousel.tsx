@@ -2,23 +2,28 @@
 
 // Page: Layout-7.2 (Host — Card Detail) — Section 1 미디어 캐러셀
 
-import Image from "next/image";
+import { TourImage } from "@/components/ui/TourImage";
+import { useApartmentCoverMap } from "@/hooks/useApartmentCoverMap";
+import { useApartmentGalleryMap } from "@/hooks/useApartmentGalleryMap";
+import { resolveTourImageSources } from "@/lib/tour-image";
+import type { RegisteredProperty } from "@/types/host-property";
 
 interface HostPropertyMediaCarouselProps {
-  imageUrl: string;
-  photoUrl?: string;
+  property: Pick<RegisteredProperty, "photoUrl" | "imageUrl" | "kaptCode">;
   alt: string;
 }
 
 export function HostPropertyMediaCarousel({
-  imageUrl,
-  photoUrl,
+  property,
   alt,
 }: HostPropertyMediaCarouselProps) {
-  const slides = Array.from(
-    new Set([photoUrl, imageUrl].filter((url): url is string => Boolean(url))),
+  const coverMap = useApartmentCoverMap();
+  const galleryMap = useApartmentGalleryMap();
+  const sources = resolveTourImageSources(
+    property,
+    coverMap,
+    property.kaptCode ? galleryMap[property.kaptCode] : [],
   );
-  const sources = slides.length > 0 ? slides : [imageUrl];
 
   return (
     <section className="mb-5" data-section="1" aria-label="Section 1 — 단지 사진">
@@ -28,10 +33,9 @@ export function HostPropertyMediaCarousel({
             key={`${src}-${index}`}
             className="relative h-44 w-[82%] shrink-0 snap-center overflow-hidden rounded-xl bg-sky-50"
           >
-            <Image
+            <TourImage
               src={src}
               alt={index === 0 ? alt : `${alt} ${index + 1}`}
-              fill
               className="object-cover"
               sizes="82vw"
               priority={index === 0}
