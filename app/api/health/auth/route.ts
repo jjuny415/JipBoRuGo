@@ -8,8 +8,33 @@ import {
 
 export const runtime = "nodejs";
 
+/** Admin SDK가 실제 서버에서 로드·초기화되는지 (서비스 계정 JSON 형식 포함) */
+async function checkFirebaseAdminRuntime() {
+  try {
+    const admin = await import("@/lib/firebase-admin");
+    if (!admin.isFirebaseAdminConfigured()) {
+      return { id: "firebase_admin_runtime", ok: false, detail: "JSON 미설정" };
+    }
+    admin.ensureFirebaseAdminApp();
+    return {
+      id: "firebase_admin_runtime",
+      ok: true,
+      detail: "Firebase Admin 초기화 성공",
+    };
+  } catch (error) {
+    return {
+      id: "firebase_admin_runtime",
+      ok: false,
+      detail: `Firebase Admin 로드 실패: ${
+        error instanceof Error ? error.message : String(error)
+      }`,
+    };
+  }
+}
+
 export async function GET(request: Request) {
   const health = getAuthHealthCheck();
+  const adminRuntime = await checkFirebaseAdminRuntime();
 
   const forwardedHost = request.headers.get("x-forwarded-host");
   const siteUrl =
@@ -22,6 +47,9 @@ export async function GET(request: Request) {
 
   return NextResponse.json({
     ...health,
+    ok: health.ok && adminRuntime.ok,
+    checks: [...health.checks, adminRuntime],
+    runtime: { node: process.version },
     siteUrl,
     oauthRedirectUris: redirects,
     userAccessNote:

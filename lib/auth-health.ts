@@ -1,6 +1,9 @@
 // Server-only — 배포 환경 로그인/OAuth 설정 점검 (비밀값 노출 없음)
 
-import { isFirebaseAdminConfigured } from "@/lib/firebase-admin";
+/** firebase-admin을 정적으로 불러오지 않는다 — 로드 실패도 점검 결과로 보여주기 위해 */
+function isFirebaseAdminConfigured(): boolean {
+  return Boolean(process.env.FIREBASE_SERVICE_ACCOUNT_JSON);
+}
 
 export type AuthHealthCheck = {
   ok: boolean;
