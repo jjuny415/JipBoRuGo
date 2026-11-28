@@ -43,6 +43,8 @@ export const ROUTES = {
   hostDetail: "/host/detail",
   /** @deprecated → tourScheduleDetail */
   hostScheduleConfirm: "/host/schedule/confirm",
+  legalTerms: "/legal/terms",
+  legalPrivacy: "/legal/privacy",
 } as const;
 
 export const DEFAULT_HOST_NAME = "동네 선배";

@@ -22,9 +22,17 @@ export async function buildAuthLoginResponse(
     return { authUser, customToken: null };
   }
 
-  const claims: Record<string, string> = {};
+  const claims: Record<string, string> = {
+    provider: authUser.provider,
+  };
   if (authUser.email.trim()) {
     claims.email = authUser.email.trim();
+  }
+  if (authUser.name.trim()) {
+    claims.name = authUser.name.trim();
+  }
+  if (authUser.photoURL.trim()) {
+    claims.picture = authUser.photoURL.trim();
   }
 
   const customToken = await createFirebaseCustomToken(userKey, claims);

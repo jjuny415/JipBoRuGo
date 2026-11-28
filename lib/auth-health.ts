@@ -14,6 +14,15 @@ export type AuthHealthCheck = {
 export function getAuthHealthCheck(): AuthHealthCheck {
   const checks: AuthHealthCheck["checks"] = [];
 
+  const siteUrl = Boolean(process.env.NEXT_PUBLIC_SITE_URL?.trim());
+  checks.push({
+    id: "site_url",
+    ok: siteUrl,
+    detail: siteUrl
+      ? "NEXT_PUBLIC_SITE_URL 설정됨 (배포 도메인 고정)"
+      : "NEXT_PUBLIC_SITE_URL 미설정 — Vercel에 배포 URL을 넣어 주세요",
+  });
+
   const kakaoRestKey = Boolean(process.env.NEXT_PUBLIC_KAKAO_REST_KEY?.trim());
   checks.push({
     id: "kakao_rest_key",
@@ -32,7 +41,11 @@ export function getAuthHealthCheck(): AuthHealthCheck {
       : "KAKAO_CLIENT_SECRET 미설정 (콘솔에서 [사용함]이면 필수)",
   });
 
-  const naverClientId = Boolean(process.env.NEXT_PUBLIC_NAVER_CLIENT_ID?.trim());
+  const naverPublicId = Boolean(
+    process.env.NEXT_PUBLIC_NAVER_CLIENT_ID?.trim(),
+  );
+  const naverServerId = Boolean(process.env.NAVER_CLIENT_ID?.trim());
+  const naverClientId = naverPublicId || naverServerId;
   const naverSecret = Boolean(process.env.NAVER_CLIENT_SECRET?.trim());
   checks.push({
     id: "naver_oauth",
@@ -40,8 +53,10 @@ export function getAuthHealthCheck(): AuthHealthCheck {
     detail: !naverClientId
       ? "네이버 로그인 미사용 (선택)"
       : naverClientId && naverSecret
-        ? "네이버 OAuth 설정됨"
-        : "네이버 Client ID/Secret 불완전",
+        ? naverPublicId && naverServerId
+          ? "네이버 OAuth 설정됨"
+          : "네이버 OAuth 설정됨 (Client ID는 PUBLIC/서버 한쪽만 있어도 동작)"
+        : "네이버 Client ID 또는 Secret 불완전 — 버튼은 보이는데 토큰 교환이 실패함",
   });
 
   const firebaseClient = Boolean(
@@ -61,12 +76,22 @@ export function getAuthHealthCheck(): AuthHealthCheck {
     id: "firebase_admin",
     ok: firebaseAdmin,
     detail: firebaseAdmin
-      ? "Firebase Admin(JSON) 설정됨 — Custom Token·Firestore Admin 가능"
-      : "FIREBASE_SERVICE_ACCOUNT_JSON 미설정 — OAuth 후 Firestore 인증 불가",
+      ? "Firebase Admin(JSON) 설정됨 — Custom Token·세션 쿠키·Firestore 동기화 가능"
+      : "FIREBASE_SERVICE_ACCOUNT_JSON 미설정 — 배포 로그인·재접속 복구·클라우드 동기화 불가",
   });
 
+  // 네이버·SITE_URL은 선택/배포 단계에서 따로 맞추므로 전체 ok에서 제외하지 않되
+  // SITE_URL·필수 OAuth·Firebase는 배포 차단 신호로 본다.
+  const requiredIds = new Set([
+    "kakao_rest_key",
+    "kakao_client_secret",
+    "firebase_client",
+    "firebase_admin",
+  ]);
   return {
-    ok: checks.every((check) => check.ok || check.id === "naver_oauth"),
+    ok: checks
+      .filter((check) => requiredIds.has(check.id))
+      .every((check) => check.ok),
     checks,
   };
 }

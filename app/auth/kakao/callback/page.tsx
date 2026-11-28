@@ -5,7 +5,7 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useApp } from "@/components/providers/AppProvider";
-import { getKakaoRedirectUri } from "@/lib/kakao";
+import { getKakaoRedirectUri, KAKAO_STATE_KEY } from "@/lib/kakao";
 import { ROUTES } from "@/lib/constants";
 import { finalizeOAuthLogin } from "@/lib/auth-login-client";
 import { claimOAuthCode, readOAuthError } from "@/lib/oauth-callback";
@@ -22,10 +22,17 @@ function KakaoCallbackInner() {
     startedRef.current = true;
 
     const code = searchParams.get("code");
+    const state = searchParams.get("state");
     const kakaoError = searchParams.get("error");
+    const savedState = sessionStorage.getItem(KAKAO_STATE_KEY);
+    sessionStorage.removeItem(KAKAO_STATE_KEY);
 
     if (kakaoError || !code) {
       setError("카카오 로그인이 취소되었거나 실패했습니다.");
+      return;
+    }
+    if (!state || !savedState || savedState !== state) {
+      setError("잘못된 접근입니다. 다시 시도해 주세요.");
       return;
     }
 

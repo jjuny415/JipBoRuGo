@@ -13,6 +13,12 @@ import {
 import { DEFAULT_PARTICIPANT_NAME, DEFAULT_PHONE } from "@/lib/constants";
 import { loadAuthUser, saveAuthUser, clearAuthUser } from "@/lib/storage";
 import { signOutFirebase } from "@/lib/auth-google";
+import {
+  renewServerSessionCookie,
+  renewServerSessionCookieIfDue,
+  restoreAuthSessionFromCookie,
+} from "@/lib/auth-firebase-session";
+import { isLocalDevHost } from "@/lib/auth-env";
 import { auth } from "@/lib/firebase";
 import { onAuthStateChanged } from "firebase/auth";
 import { getAuthUserKey } from "@/lib/tour-card";
@@ -46,7 +52,7 @@ interface AppContextValue {
   appMode: AppMode;
   isHydrated: boolean;
   signIn: (user: AuthUser) => void;
-  signOut: () => void;
+  signOut: () => Promise<void>;
   completeOnboarding: (info: UserInfo) => void;
   updateUserPhone: (phone: string) => void;
   resetUserInfo: () => void;
@@ -70,6 +76,8 @@ function applyUserSession(
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [userInfo, setUserInfo] = useState<UserInfo | null>(null);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  /** 서버 세션(쿠키)·방금 로그인으로 검증된 신원인지 */
+  const [sessionTrusted, setSessionTrusted] = useState(false);
   const [profilePhotoUrl, setProfilePhotoUrlState] = useState<string | null>(
     null,
   );
@@ -78,13 +86,75 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const userKey = useMemo(() => getAuthUserKey(authUser), [authUser]);
 
   useEffect(() => {
-    const storedAuth = loadAuthUser();
-    setAuthUser(storedAuth);
-    const key = getAuthUserKey(storedAuth);
-    if (key) {
-      applyUserSession(key, { setUserInfo, setProfilePhotoUrlState });
-    }
-    setIsHydrated(true);
+    let cancelled = false;
+
+    const boot = async () => {
+      const result = await restoreAuthSessionFromCookie();
+      if (cancelled) return;
+
+      let restored = result.status === "restored" ? result.authUser : null;
+
+      if (restored) {
+        renewServerSessionCookieIfDue();
+      } else {
+        // 쿠키가 만료됐거나 서버에 닿지 못해도, 기기에 남은 Firebase 로그인이
+        // 같은 계정이면 로그인 유지 (직접 로그아웃하기 전까지 자동 재접속)
+        await auth.authStateReady();
+        if (cancelled) return;
+        const storedAuth = loadAuthUser();
+        const storedKey = getAuthUserKey(storedAuth);
+        if (storedAuth && storedKey && auth.currentUser?.uid === storedKey) {
+          const renewed =
+            result.status === "signed_out"
+              ? await renewServerSessionCookie()
+              : "unreachable";
+          if (cancelled) return;
+          if (renewed !== "rejected") {
+            restored = storedAuth;
+          }
+        }
+      }
+
+      if (restored) {
+        saveAuthUser(restored);
+        setAuthUser(restored);
+        setSessionTrusted(true);
+        const key = getAuthUserKey(restored);
+        if (key) {
+          applyUserSession(key, { setUserInfo, setProfilePhotoUrlState });
+        }
+        setIsHydrated(true);
+        return;
+      }
+
+      // 배포: localStorage만으로는 로그인으로 보지 않음
+      if (!isLocalDevHost()) {
+        clearAuthUser();
+        await signOutFirebase();
+        if (cancelled) return;
+        setAuthUser(null);
+        setSessionTrusted(false);
+        setUserInfo(null);
+        setProfilePhotoUrlState(null);
+        setIsHydrated(true);
+        return;
+      }
+
+      // 로컬 개발만: localStorage 폴백 (Admin JSON 없이도 UI 확인 가능)
+      const storedAuth = loadAuthUser();
+      setAuthUser(storedAuth);
+      setSessionTrusted(false);
+      const key = getAuthUserKey(storedAuth);
+      if (key) {
+        applyUserSession(key, { setUserInfo, setProfilePhotoUrlState });
+      }
+      setIsHydrated(true);
+    };
+
+    void boot();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -101,7 +171,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     if (auth.currentUser) {
       syncFromCloud();
-      return;
     }
 
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
@@ -116,6 +185,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const signIn = useCallback((user: AuthUser) => {
     saveAuthUser(user);
     setAuthUser(user);
+    setSessionTrusted(true);
     trackEvent("login", { provider: user.provider });
     const key = getAuthUserKey(user);
     if (key) {
@@ -123,10 +193,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const signOut = useCallback(() => {
-    void signOutFirebase();
+  const signOut = useCallback(async () => {
+    await signOutFirebase();
     clearAuthUser();
     setAuthUser(null);
+    setSessionTrusted(false);
     setUserInfo(null);
     setProfilePhotoUrlState(null);
   }, []);
@@ -166,6 +237,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [userKey],
   );
 
+  const isAuthenticated =
+    authUser !== null && (sessionTrusted || isLocalDevHost());
+
   const value = useMemo(
     () => ({
       displayName:
@@ -176,7 +250,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       userInfo,
       authUser,
       userKey,
-      isAuthenticated: authUser !== null,
+      isAuthenticated,
       isOnboarded: isUserOnboarded(userInfo),
       profilePhotoUrl,
       appMode: APP_MODE,
@@ -192,6 +266,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       userInfo,
       authUser,
       userKey,
+      isAuthenticated,
       profilePhotoUrl,
       isHydrated,
       signIn,

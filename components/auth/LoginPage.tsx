@@ -13,8 +13,14 @@ import {
   NAVER_STATE_KEY,
 } from "@/lib/naver";
 import { BrandHomeLink } from "@/components/layout/BrandHomeLink";
-import { APP_NAME } from "@/lib/constants";
 import { popBadge, popButtonGhost, popCard, popSpeech } from "@/lib/pop-ui";
+
+/** 빌드 시점 환경변수 — 키 없는 제공자는 버튼 자체를 숨김 */
+const LOGIN_PROVIDERS = {
+  kakao: Boolean(process.env.NEXT_PUBLIC_KAKAO_REST_KEY?.trim()),
+  google: Boolean(process.env.NEXT_PUBLIC_FIREBASE_API_KEY?.trim()),
+  naver: Boolean(process.env.NEXT_PUBLIC_NAVER_CLIENT_ID?.trim()),
+} as const;
 
 export function LoginPage() {
   const { signIn } = useApp();
@@ -22,30 +28,33 @@ export function LoginPage() {
     null,
   );
 
+  const hasAnyProvider =
+    LOGIN_PROVIDERS.kakao || LOGIN_PROVIDERS.google || LOGIN_PROVIDERS.naver;
+
   const handleGoogle = async () => {
-    if (loading) return;
+    if (loading || !LOGIN_PROVIDERS.google) return;
     setLoading("google");
     try {
       const user = await signInWithGoogle();
       signIn(user);
-    } catch {
-      alert("구글 로그인에 실패했습니다. 다시 시도해 주세요.");
+    } catch (error) {
+      const message =
+        error instanceof Error && error.message
+          ? error.message
+          : "구글 로그인에 실패했습니다. 팝업이 막혔거나 잠시 후 다시 시도해 주세요.";
+      alert(message);
       setLoading(null);
     }
   };
 
   const handleKakao = () => {
-    if (loading) return;
+    if (loading || !LOGIN_PROVIDERS.kakao) return;
     setLoading("kakao");
     window.location.href = getKakaoAuthorizeUrl();
   };
 
   const handleNaver = () => {
-    if (loading) return;
-    if (!process.env.NEXT_PUBLIC_NAVER_CLIENT_ID) {
-      alert("네이버 로그인 키가 아직 설정되지 않았습니다.");
-      return;
-    }
+    if (loading || !LOGIN_PROVIDERS.naver) return;
     setLoading("naver");
     const state = createNaverState();
     sessionStorage.setItem(NAVER_STATE_KEY, state);
@@ -75,42 +84,55 @@ export function LoginPage() {
           간편하게 로그인하고 시작하기
         </p>
 
-        <motion.button
-          type="button"
-          whileTap={{ scale: 0.98 }}
-          onClick={handleGoogle}
-          disabled={loading !== null}
-          className={`flex items-center justify-center gap-3 py-3.5 text-[15px] font-bold disabled:opacity-60 ${popButtonGhost}`}
-        >
-          <GoogleIcon />
-          {loading === "google" ? "로그인 중…" : "구글로 시작하기"}
-        </motion.button>
+        {!hasAnyProvider ? (
+          <p className="rounded-2xl bg-white/80 px-4 py-3 text-center text-[13px] font-medium leading-relaxed text-muted">
+            로그인 준비가 아직 안 됐어요. 잠시 후 다시 와 주세요.
+          </p>
+        ) : null}
 
-        <motion.button
-          type="button"
-          whileTap={{ scale: 0.98 }}
-          onClick={handleKakao}
-          disabled={loading !== null}
-          className="flex items-center justify-center gap-3 rounded-full bg-[#FEE500] py-3.5 text-[15px] font-bold text-[#191600] shadow-[0_8px_20px_rgba(254,229,0,0.35)] disabled:opacity-60"
-        >
-          <KakaoIcon />
-          {loading === "kakao" ? "이동 중…" : "카카오로 시작하기"}
-        </motion.button>
+        {LOGIN_PROVIDERS.kakao ? (
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.98 }}
+            onClick={handleKakao}
+            disabled={loading !== null}
+            className="flex items-center justify-center gap-3 rounded-full bg-[#FEE500] py-3.5 text-[15px] font-bold text-[#191600] shadow-[0_8px_20px_rgba(254,229,0,0.35)] disabled:opacity-60"
+          >
+            <KakaoIcon />
+            {loading === "kakao" ? "이동 중…" : "카카오로 시작하기"}
+          </motion.button>
+        ) : null}
 
-        <motion.button
-          type="button"
-          whileTap={{ scale: 0.98 }}
-          onClick={handleNaver}
-          disabled={loading !== null}
-          className="flex items-center justify-center gap-3 rounded-full bg-[#03C75A] py-3.5 text-[15px] font-bold text-white shadow-[0_8px_20px_rgba(3,199,90,0.28)] disabled:opacity-60"
-        >
-          <NaverIcon />
-          {loading === "naver" ? "이동 중…" : "네이버로 시작하기"}
-        </motion.button>
+        {LOGIN_PROVIDERS.google ? (
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.98 }}
+            onClick={handleGoogle}
+            disabled={loading !== null}
+            className={`flex items-center justify-center gap-3 py-3.5 text-[15px] font-bold disabled:opacity-60 ${popButtonGhost}`}
+          >
+            <GoogleIcon />
+            {loading === "google" ? "로그인 중…" : "구글로 시작하기"}
+          </motion.button>
+        ) : null}
+
+        {LOGIN_PROVIDERS.naver ? (
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.98 }}
+            onClick={handleNaver}
+            disabled={loading !== null}
+            className="flex items-center justify-center gap-3 rounded-full bg-[#03C75A] py-3.5 text-[15px] font-bold text-white shadow-[0_8px_20px_rgba(3,199,90,0.28)] disabled:opacity-60"
+          >
+            <NaverIcon />
+            {loading === "naver" ? "이동 중…" : "네이버로 시작하기"}
+          </motion.button>
+        ) : null}
 
         <p className="mt-2 text-center text-[11px] leading-relaxed text-muted">
-          {APP_NAME} 로그인 시 서비스 이용약관 및<br />
-          개인정보 처리방침에 동의하게 됩니다.
+          소셜로 시작한 뒤, 기본 정보 입력에서
+          <br />
+          이용약관·개인정보 처리방침에 동의해 주세요.
         </p>
       </div>
     </div>

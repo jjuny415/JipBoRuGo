@@ -24,8 +24,11 @@ export async function POST(request: Request) {
     );
   }
 
-  const clientId = process.env.NAVER_CLIENT_ID;
-  const clientSecret = process.env.NAVER_CLIENT_SECRET;
+  // 브라우저 authorize는 NEXT_PUBLIC_*, 토큰 교환은 서버 키 — 둘 중 하나만 넣어도 동작하게 맞춤
+  const clientId =
+    process.env.NAVER_CLIENT_ID?.trim()
+    || process.env.NEXT_PUBLIC_NAVER_CLIENT_ID?.trim();
+  const clientSecret = process.env.NAVER_CLIENT_SECRET?.trim();
   if (!clientId || !clientSecret) {
     return NextResponse.json(
       { error: "네이버 키가 설정되지 않았습니다." },

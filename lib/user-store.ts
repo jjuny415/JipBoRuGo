@@ -55,6 +55,7 @@ function normalizeUserInfo(raw: Partial<UserInfo> | null | undefined): UserInfo 
     name: raw.name.trim(),
     role: normalizeAppMode(raw.role),
     phone: raw.phone?.trim() ?? "",
+    legalConsentAt: raw.legalConsentAt?.trim() || undefined,
   };
 }
 
@@ -291,10 +292,14 @@ export function patchUserStore(
   return next;
 }
 
-/** 온보딩 완료 — 이름·전화·역할 */
+/** 온보딩 완료 — 이름·전화·약관 동의 */
 export function isUserOnboarded(userInfo: UserInfo | null): boolean {
   if (!userInfo) return false;
-  return userInfo.name.trim().length > 0 && userInfo.phone.trim().length > 0;
+  return (
+    userInfo.name.trim().length > 0 &&
+    userInfo.phone.trim().length > 0 &&
+    Boolean(userInfo.legalConsentAt?.trim())
+  );
 }
 
 /** 소셜 로그인 직후 userInfo 초안 (이름 prefill) */

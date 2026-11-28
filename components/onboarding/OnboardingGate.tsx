@@ -18,10 +18,10 @@ export function OnboardingGate({ children }: { children: React.ReactNode }) {
     return <div className="min-h-dvh bg-background" aria-hidden />;
   }
 
-  // 인증 콜백(/auth/kakao/callback, /auth/naver/callback)은 게이트를 통과시켜
-  // 콜백 페이지가 로그인 처리를 끝낼 수 있게 한다.
+  // 인증 콜백·약관 문서는 게이트를 통과 (온보딩 중에도 약관을 읽을 수 있게)
   const isAuthCallback = pathname?.startsWith("/auth/") ?? false;
-  if (isAuthCallback) {
+  const isLegalDoc = pathname?.startsWith("/legal/") ?? false;
+  if (isAuthCallback || isLegalDoc) {
     return <>{children}</>;
   }
 

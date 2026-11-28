@@ -67,14 +67,33 @@ export async function syncUserStoreToFirestore(
   );
 }
 
-/** local + remote 병합 — 프로필·온보딩은 remote 우선, 진행 중 드래프트는 local 우선 */
+/**
+ * userInfo는 필드 단위 병합 — 클라우드 업로드가 실패했던 로컬의 최신 동의·전화를
+ * 예전 원격 값이 덮어써 온보딩이 다시 뜨는 일을 막는다.
+ */
+function mergeUserInfo(
+  local: UserScopedData["userInfo"],
+  remote: UserScopedData["userInfo"],
+): UserScopedData["userInfo"] {
+  if (!remote) return local;
+  if (!local) return remote;
+  return {
+    ...local,
+    ...remote,
+    name: remote.name?.trim() || local.name,
+    phone: remote.phone?.trim() || local.phone,
+    legalConsentAt: remote.legalConsentAt || local.legalConsentAt,
+  };
+}
+
+/** local + remote 병합 — 프로필·온보딩은 remote 우선(빈 값은 local 보존), 드래프트는 local 우선 */
 export function mergeUserStores(
   local: UserScopedData,
   remote: UserScopedData,
 ): UserScopedData {
   return {
     ...local,
-    userInfo: remote.userInfo ?? local.userInfo,
+    userInfo: mergeUserInfo(local.userInfo, remote.userInfo),
     profile: remote.profile ?? local.profile,
     appMode: remote.userInfo?.role ?? remote.appMode ?? local.appMode,
     householdSurveyCompleted:

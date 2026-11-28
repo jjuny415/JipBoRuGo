@@ -7,7 +7,7 @@ import {
   serverTimestamp,
   setDoc,
 } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { auth, db } from "@/lib/firebase";
 import { normalizeHostWording } from "@/lib/constants";
 import {
   DEFAULT_ONE_LINE_INTRO,
@@ -190,10 +190,20 @@ export async function syncPropertyToFirestore(
   });
 }
 
+/** Firestore 규칙상 creatorId == auth.uid 인 문서만 쓸 수 있으므로 내 투어만 올린다 */
 export async function syncPropertiesToFirestore(
   properties: RegisteredProperty[],
 ): Promise<void> {
-  await Promise.all(properties.map((property) => syncPropertyToFirestore(property)));
+  const uid = auth.currentUser?.uid;
+  if (!uid) return;
+  const mine = properties.filter((property) => property.creatorId === uid);
+  const results = await Promise.allSettled(
+    mine.map((property) => syncPropertyToFirestore(property)),
+  );
+  const failed = results.filter((r) => r.status === "rejected");
+  if (failed.length > 0) {
+    throw (failed[0] as PromiseRejectedResult).reason;
+  }
 }
 
 /** Layout-7.1.1 등록 완료 시 Firestore 저장 */

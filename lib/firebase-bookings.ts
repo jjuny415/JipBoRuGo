@@ -7,7 +7,7 @@ import {
   serverTimestamp,
   setDoc,
 } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { auth, db } from "@/lib/firebase";
 import { normalizeAppliedBooking } from "@/lib/application-booking";
 import type { AppliedBooking } from "@/types/schedule";
 
@@ -66,8 +66,18 @@ export async function syncBookingToFirestore(
   );
 }
 
+/** 신규 생성은 본인 신청만 가능 — 내 신청만 올린다 (호스트 상태 변경은 개별 sync) */
 export async function syncBookingsToFirestore(
   bookings: AppliedBooking[],
 ): Promise<void> {
-  await Promise.all(bookings.map((booking) => syncBookingToFirestore(booking)));
+  const uid = auth.currentUser?.uid;
+  if (!uid) return;
+  const mine = bookings.filter((booking) => booking.applicantId === uid);
+  const results = await Promise.allSettled(
+    mine.map((booking) => syncBookingToFirestore(booking)),
+  );
+  const failed = results.filter((r) => r.status === "rejected");
+  if (failed.length > 0) {
+    throw (failed[0] as PromiseRejectedResult).reason;
+  }
 }

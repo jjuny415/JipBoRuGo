@@ -13,4 +13,6 @@ export interface UserInfo {
   /** 기본 역할 = 최초 진입 모드 */
   role: AppMode;
   phone: string;
+  /** 이용약관·개인정보 처리방침 동의 시각 (ISO) */
+  legalConsentAt?: string;
 }

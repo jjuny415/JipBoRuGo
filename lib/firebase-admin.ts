@@ -63,6 +63,22 @@ export async function verifyGoogleIdToken(idToken: string) {
   return getAdminAuth().verifyIdToken(idToken);
 }
 
-export async function verifyFirebaseIdToken(idToken: string) {
-  return getAdminAuth().verifyIdToken(idToken);
+export async function verifyFirebaseIdToken(
+  idToken: string,
+  checkRevoked = false,
+) {
+  return getAdminAuth().verifyIdToken(idToken, checkRevoked);
+}
+
+export async function createFirebaseSessionCookie(
+  idToken: string,
+  expiresInMs: number,
+) {
+  return getAdminAuth().createSessionCookie(idToken, {
+    expiresIn: expiresInMs,
+  });
+}
+
+export async function verifyFirebaseSessionCookie(sessionCookie: string) {
+  return getAdminAuth().verifySessionCookie(sessionCookie, true);
 }

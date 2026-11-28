@@ -6,7 +6,14 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { useApp } from "@/components/providers/AppProvider";
 import { BrandHomeLink } from "@/components/layout/BrandHomeLink";
+import { AppLink } from "@/components/ui/AppLink";
 import { isDisplayNameTaken } from "@/lib/display-name";
+import {
+  formatMobilePhone,
+  isValidMobilePhone,
+  maskMobilePhoneInput,
+} from "@/lib/phone";
+import { ROUTES } from "@/lib/constants";
 import {
   popBadge,
   popButton,
@@ -18,25 +25,39 @@ import {
 const DUPLICATE_NAME_MESSAGE = "중복된 이름이니 다른 이름을 선택해주세요";
 
 export function OnboardingForm() {
-  const { completeOnboarding, authUser, userKey } = useApp();
+  const { completeOnboarding, authUser, userKey, signOut } = useApp();
   const socialName = authUser?.name?.trim() ?? "";
   const hasSocialName = socialName.length > 0;
 
   const [name, setName] = useState(socialName);
   const [phone, setPhone] = useState("");
   const [nameEditable, setNameEditable] = useState(!hasSocialName);
+  const [agreeTerms, setAgreeTerms] = useState(false);
+  const [agreePrivacy, setAgreePrivacy] = useState(false);
   const [isChecking, setIsChecking] = useState(false);
 
   const resolvedName = nameEditable ? name.trim() : socialName;
-  const isValid = resolvedName.length > 0 && phone.trim().length > 0;
+  const consented = agreeTerms && agreePrivacy;
+  const phoneOk = isValidMobilePhone(phone);
+  const isValid =
+    resolvedName.length > 0 && phoneOk && consented;
+
+  const setAgreeAll = (checked: boolean) => {
+    setAgreeTerms(checked);
+    setAgreePrivacy(checked);
+  };
 
   const handleStart = async () => {
-    if (!isValid) {
-      alert(
-        nameEditable || !hasSocialName
-          ? "이름과 전화번호를 입력해 주세요."
-          : "전화번호를 입력해 주세요.",
-      );
+    if (!consented) {
+      alert("이용약관과 개인정보 처리방침에 동의해 주세요.");
+      return;
+    }
+    if (!phoneOk) {
+      alert("휴대폰 번호를 확인해 주세요. (예: 010-1234-5678)");
+      return;
+    }
+    if (!resolvedName) {
+      alert("이름을 입력해 주세요.");
       return;
     }
 
@@ -55,7 +76,8 @@ export function OnboardingForm() {
       completeOnboarding({
         name: resolvedName,
         role: "guest",
-        phone: phone.trim(),
+        phone: formatMobilePhone(phone),
+        legalConsentAt: new Date().toISOString(),
       });
     } finally {
       setIsChecking(false);
@@ -92,6 +114,16 @@ export function OnboardingForm() {
           <div className={`${popCard} px-4 py-3`}>
             <p className="text-[11px] font-semibold text-gray-500">이름</p>
             <p className="text-sm font-extrabold text-primary">{socialName}</p>
+            <button
+              type="button"
+              onClick={() => {
+                setNameEditable(true);
+                setName(socialName);
+              }}
+              className="mt-1 text-[12px] font-semibold text-muted underline underline-offset-2"
+            >
+              이름 바꾸기
+            </button>
           </div>
         ) : (
           <label className="block">
@@ -103,6 +135,7 @@ export function OnboardingForm() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="이름을 입력해 주세요"
+              autoComplete="name"
               className={popInput}
             />
           </label>
@@ -114,13 +147,68 @@ export function OnboardingForm() {
           </span>
           <input
             type="tel"
-            inputMode="tel"
+            inputMode="numeric"
             value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="010-0000-0000"
+            onChange={(e) => setPhone(maskMobilePhoneInput(e.target.value))}
+            placeholder="010-1234-5678"
+            autoComplete="tel"
             className={popInput}
           />
+          {phone.length > 0 && !phoneOk ? (
+            <p className="mt-1.5 text-[12px] font-semibold text-primary/80">
+              휴대폰 번호 11자리를 입력해 주세요
+            </p>
+          ) : null}
         </label>
+
+        <div className={`${popCard} space-y-3 p-4`}>
+          <p className="text-[12px] font-semibold text-muted">
+            시작하기 전에 한 번만 확인해 주세요
+          </p>
+          <label className="flex items-start gap-3 border-b border-primary/10 pb-3 text-[13px] font-bold leading-snug text-soft-black">
+            <input
+              type="checkbox"
+              checked={consented}
+              onChange={(e) => setAgreeAll(e.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 rounded border-primary/30 text-primary focus:ring-primary/30"
+            />
+            <span>약관 전체 동의</span>
+          </label>
+          <label className="flex items-start gap-3 text-[13px] font-medium leading-snug text-soft-black">
+            <input
+              type="checkbox"
+              checked={agreeTerms}
+              onChange={(e) => setAgreeTerms(e.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 rounded border-primary/30 text-primary focus:ring-primary/30"
+            />
+            <span>
+              <AppLink
+                href={ROUTES.legalTerms}
+                className="font-bold text-primary underline underline-offset-2"
+              >
+                이용약관
+              </AppLink>
+              에 동의합니다 (필수)
+            </span>
+          </label>
+          <label className="flex items-start gap-3 text-[13px] font-medium leading-snug text-soft-black">
+            <input
+              type="checkbox"
+              checked={agreePrivacy}
+              onChange={(e) => setAgreePrivacy(e.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 rounded border-primary/30 text-primary focus:ring-primary/30"
+            />
+            <span>
+              <AppLink
+                href={ROUTES.legalPrivacy}
+                className="font-bold text-primary underline underline-offset-2"
+              >
+                개인정보 처리방침
+              </AppLink>
+              에 동의합니다 (필수)
+            </span>
+          </label>
+        </div>
       </div>
 
       <motion.button
@@ -132,6 +220,14 @@ export function OnboardingForm() {
       >
         {isChecking ? "확인 중…" : "시작하기 🎟"}
       </motion.button>
+
+      <button
+        type="button"
+        onClick={() => void signOut()}
+        className="mt-4 text-center text-[12px] font-semibold text-muted underline underline-offset-2"
+      >
+        다른 계정으로 로그인
+      </button>
     </div>
   );
 }

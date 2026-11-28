@@ -18,6 +18,38 @@ export const TOUR_CARD_PHASE_LABELS: Record<TourCardPhase, string> = {
   completed: "투어 완료",
 };
 
+/**
+ * 신청 인원은 Bookings가 원본 — 게스트는 Firestore 규칙상 호스트의 Properties 문서를
+ * 수정할 수 없어 저장된 enrolledCount만으로는 다른 기기에 반영되지 않는다.
+ */
+export function withBookingCounts(
+  properties: RegisteredProperty[],
+  bookings: { scheduleId: string }[],
+): RegisteredProperty[] {
+  if (bookings.length === 0) return properties;
+
+  const counts = new Map<string, number>();
+  for (const booking of bookings) {
+    counts.set(booking.scheduleId, (counts.get(booking.scheduleId) ?? 0) + 1);
+  }
+
+  let changed = false;
+  const next = properties.map((property) => {
+    let propertyChanged = false;
+    const schedules = property.schedules.map((schedule) => {
+      const booked = counts.get(schedule.id) ?? 0;
+      if (booked <= schedule.enrolledCount) return schedule;
+      propertyChanged = true;
+      return { ...schedule, enrolledCount: booked };
+    });
+    if (!propertyChanged) return property;
+    changed = true;
+    return { ...property, schedules };
+  });
+
+  return changed ? next : properties;
+}
+
 export function isTourCreator(
   property: Pick<RegisteredProperty, "creatorId">,
   user: AuthUser | null | undefined,

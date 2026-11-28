@@ -10,6 +10,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import { onAuthStateChanged } from "firebase/auth";
 import {
   SCHEDULE_CAPACITY,
   DEFAULT_HOST_NAME,
@@ -20,6 +21,7 @@ import { createApplicationId } from "@/lib/application-booking";
 import { trackEvent } from "@/lib/analytics";
 import { createEmptyDraft } from "@/lib/host-defaults";
 import { useApp } from "@/components/providers/AppProvider";
+import { auth } from "@/lib/firebase";
 import {
   loadUserStore,
   patchUserStore,
@@ -39,6 +41,7 @@ import {
 } from "@/lib/auth-user-key";
 import {
   canDeleteTourCard,
+  withBookingCounts,
   isTourCreator,
   syncExpiredTourSchedules,
 } from "@/lib/tour-card";
@@ -214,15 +217,23 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
     setAllBookings(loadBookingsStore());
     setIsHydrated(true);
 
-    void refreshRegisteredPropertiesFromCloud().then((merged) => {
-      const synced = syncExpiredTourSchedules(merged);
-      setRegisteredProperties(synced);
-      if (synced !== merged) {
-        saveRegisteredPropertiesStore(synced);
-      }
-    });
+    const pullCloudTourData = () => {
+      void refreshRegisteredPropertiesFromCloud().then((merged) => {
+        const synced = syncExpiredTourSchedules(merged);
+        setRegisteredProperties(synced);
+        if (synced !== merged) {
+          saveRegisteredPropertiesStore(synced);
+        }
+      });
+      void refreshBookingsFromCloud().then(setAllBookings);
+    };
 
-    void refreshBookingsFromCloud().then(setAllBookings);
+    // 앱 시작 직후엔 Firebase 세션이 아직 없을 수 있음 → 로그인/세션 복구 후 다시 동기화
+    pullCloudTourData();
+    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+      if (firebaseUser) pullCloudTourData();
+    });
+    return unsubscribe;
   }, []);
 
   useEffect(() => {
@@ -366,9 +377,14 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
     [persistUserPatch],
   );
 
+  const propertiesView = useMemo(
+    () => withBookingCounts(registeredProperties, allBookings),
+    [registeredProperties, allBookings],
+  );
+
   const guestSchedules = useMemo(
-    () => syncGuestSchedulesFromProperties(registeredProperties),
-    [registeredProperties],
+    () => syncGuestSchedulesFromProperties(propertiesView),
+    [propertiesView],
   );
 
   const isSurveyComplete = useMemo(
@@ -386,8 +402,8 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
   );
 
   const getPropertyById = useCallback(
-    (id: string) => registeredProperties.find((p) => p.id === id),
-    [registeredProperties],
+    (id: string) => propertiesView.find((p) => p.id === id),
+    [propertiesView],
   );
 
   const availableScheduleCount = useMemo(
@@ -896,7 +912,7 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
   const value = useMemo(
     () => ({
       profile,
-      registeredProperties,
+      registeredProperties: propertiesView,
       registrationDraft,
       appliedBookings,
       selectedScheduleId,
@@ -937,7 +953,7 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
     }),
     [
       profile,
-      registeredProperties,
+      propertiesView,
       registrationDraft,
       appliedBookings,
       selectedScheduleId,
