@@ -165,6 +165,7 @@ export async function fetchPropertiesFromFirestore(): Promise<RegisteredProperty
 
   for (const docSnap of snap.docs) {
     const property = fromFirestoreDoc(docSnap.id, docSnap.data());
+    if (!property.name.trim()) continue;
     const existing = byId.get(property.id);
 
     if (!existing) {

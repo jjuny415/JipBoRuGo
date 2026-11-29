@@ -109,7 +109,10 @@ export function GuestTourFeed({ properties: tours }: GuestTourFeedProps) {
   const coverMap = useApartmentCoverMap();
   const galleryMap = useApartmentGalleryMap();
   const properties = useMemo(
-    () => groupPropertiesByComplex(tours).map((group) => group.representative),
+    () =>
+      groupPropertiesByComplex(tours.filter((t) => t.name.trim())).map(
+        (group) => group.representative,
+      ),
     [tours],
   );
 
