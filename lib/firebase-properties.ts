@@ -93,6 +93,7 @@ function normalizeProperty(
     guideDetail: normalizeGuideDetail(raw.guideDetail),
     schedules: (raw.schedules ?? []).map(normalizeSchedule),
     createdAt: raw.createdAt ?? new Date().toISOString(),
+    ...(raw.deletedAt ? { deletedAt: raw.deletedAt } : {}),
   };
 }
 
@@ -130,9 +131,11 @@ function mergePropertyPair(
     scheduleMap.set(schedule.id, schedule);
   }
 
+  const deletedAt = a.deletedAt || b.deletedAt;
   return {
     ...base,
     schedules: Array.from(scheduleMap.values()),
+    ...(deletedAt ? { deletedAt } : {}),
   };
 }
 

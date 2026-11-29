@@ -378,7 +378,11 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
   );
 
   const propertiesView = useMemo(
-    () => withBookingCounts(registeredProperties, allBookings),
+    () =>
+      withBookingCounts(
+        registeredProperties.filter((p) => !p.deletedAt),
+        allBookings,
+      ),
     [registeredProperties, allBookings],
   );
 
@@ -731,13 +735,13 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
         (s) => s.id !== scheduleId,
       );
       const next =
-        remainingSchedules.length === 0
-          ? registeredProperties.filter((p) => p.id !== propertyId)
-          : registeredProperties.map((p) =>
-              p.id === propertyId
-                ? { ...p, schedules: remainingSchedules }
-                : p,
-            );
+        registeredProperties.map((p) =>
+          p.id !== propertyId
+            ? p
+            : remainingSchedules.length === 0
+              ? { ...p, schedules: [], deletedAt: new Date().toISOString() }
+              : { ...p, schedules: remainingSchedules },
+        );
       persistProperties(next);
       return { success: true };
     },

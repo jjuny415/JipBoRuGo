@@ -66,6 +66,8 @@ export interface RegisteredProperty {
   guideDetail: HostGuideDetail;
   schedules: HostPropertySchedule[];
   createdAt: string;
+  /** 삭제 표시 — 문서를 지우면 다른 기기의 로컬 사본이 다시 올려 되살리므로 표시만 남긴다 */
+  deletedAt?: string;
 }
 
 /** 등록 플로우(7.1.1 → 7.1.2) 임시 저장 */
