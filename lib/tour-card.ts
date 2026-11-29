@@ -50,6 +50,47 @@ export function withBookingCounts(
   return changed ? next : properties;
 }
 
+/** 같은 단지 판별 키 — 단지 코드 우선, 없으면 공백 무시한 단지명 */
+export function getComplexKey(
+  property: Pick<RegisteredProperty, "kaptCode" | "name">,
+): string {
+  const code = property.kaptCode?.trim();
+  if (code) return `kapt:${code}`;
+  return `name:${property.name.replace(/\s+/g, "").toLowerCase()}`;
+}
+
+export interface ComplexGroup {
+  key: string;
+  /** 첫 화면 카드에 쓰는 대표 투어 — 신청 가능한 일정이 있는 투어 우선 */
+  representative: RegisteredProperty;
+  tours: RegisteredProperty[];
+}
+
+function hasOpenSchedule(property: RegisteredProperty): boolean {
+  return property.schedules.some(
+    (s) => s.status === "pending" && s.enrolledCount < s.capacity,
+  );
+}
+
+/** 첫 화면은 단지당 카드 한 장 — 등록 순서대로 단지를 묶는다 */
+export function groupPropertiesByComplex(
+  properties: RegisteredProperty[],
+): ComplexGroup[] {
+  const groups = new Map<string, RegisteredProperty[]>();
+  for (const property of properties) {
+    const key = getComplexKey(property);
+    const list = groups.get(key);
+    if (list) list.push(property);
+    else groups.set(key, [property]);
+  }
+
+  return [...groups.entries()].map(([key, tours]) => ({
+    key,
+    representative: tours.find(hasOpenSchedule) ?? tours[0]!,
+    tours,
+  }));
+}
+
 export function isTourCreator(
   property: Pick<RegisteredProperty, "creatorId">,
   user: AuthUser | null | undefined,

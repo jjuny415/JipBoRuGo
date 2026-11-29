@@ -2,6 +2,7 @@
 
 // Page: Layout-3.2 — 첫 화면 동네 투어 피드 (세로: 다른 단지 / 가로: 같은 단지 사진)
 
+import { useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { PhotoSwiper } from "@/components/ui/PhotoSwiper";
 import { useApartmentCoverMap } from "@/hooks/useApartmentCoverMap";
@@ -12,6 +13,7 @@ import {
   HIGHLIGHT_ICONS,
 } from "@/lib/experience-card";
 import { resolveTourImageSources } from "@/lib/tour-image";
+import { groupPropertiesByComplex } from "@/lib/tour-card";
 import { toPath } from "@/lib/paths";
 import { popButton, popCard, popSticker } from "@/lib/pop-ui";
 import type {
@@ -103,9 +105,13 @@ interface GuestTourFeedProps {
   properties: RegisteredProperty[];
 }
 
-export function GuestTourFeed({ properties }: GuestTourFeedProps) {
+export function GuestTourFeed({ properties: tours }: GuestTourFeedProps) {
   const coverMap = useApartmentCoverMap();
   const galleryMap = useApartmentGalleryMap();
+  const properties = useMemo(
+    () => groupPropertiesByComplex(tours).map((group) => group.representative),
+    [tours],
+  );
 
   // 카드 높이 = 스크롤러 높이 − PEEK → 다음 단지 사진 윗부분이 힌트로 보이고,
   // snap-always로 한 번 스와이프에 한 칸씩만 넘어간다.

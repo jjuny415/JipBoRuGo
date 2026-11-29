@@ -13,6 +13,7 @@ import { TourExperienceHero } from "@/components/experience/TourExperienceHero";
 import { PageTransition } from "@/components/ui/PageTransition";
 import { useApplication } from "@/components/providers/ApplicationProvider";
 import { ROUTES } from "@/lib/constants";
+import { getComplexKey } from "@/lib/tour-card";
 import { trackEvent } from "@/lib/analytics";
 import { useApp } from "@/components/providers/AppProvider";
 import { popButton } from "@/lib/pop-ui";
@@ -26,6 +27,11 @@ function DetailPageContent() {
   const registered = propertyId
     ? getPropertyById(propertyId)
     : registeredProperties[0];
+
+  const complexKey = registered ? getComplexKey(registered) : null;
+  const complexTourIds = registeredProperties
+    .filter((p) => complexKey !== null && getComplexKey(p) === complexKey)
+    .map((p) => p.id);
 
   useEffect(() => {
     if (!registered) return;
@@ -68,7 +74,7 @@ function DetailPageContent() {
       <PageTransition className="pb-2">
         <ApartmentHero property={registered} />
         <TourExperienceHero property={registered} />
-        <ScheduleSection propertyId={registered.id} />
+        <ScheduleSection propertyIds={complexTourIds} />
       </PageTransition>
     </AppShell>
   );

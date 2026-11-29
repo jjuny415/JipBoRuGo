@@ -1,6 +1,6 @@
 "use client";
 
-// Page: Layout-4 — 신청 가능한 투어 일정
+// Page: Layout-4 — 신청 가능한 투어 일정 (같은 단지의 모든 코스)
 
 import { useApplication } from "@/components/providers/ApplicationProvider";
 import { TourScheduleCard } from "@/components/detail/TourScheduleCard";
@@ -8,16 +8,14 @@ import { registeredToGuestSchedules } from "@/lib/host-utils";
 import { popCard, popSectionTitle, popSticker } from "@/lib/pop-ui";
 
 interface ScheduleSectionProps {
-  propertyId: string;
+  propertyIds: string[];
 }
 
-export function ScheduleSection({ propertyId }: ScheduleSectionProps) {
+export function ScheduleSection({ propertyIds }: ScheduleSectionProps) {
   const { registeredProperties, isHydrated } = useApplication();
 
-  const schedules = registeredToGuestSchedules(
-    registeredProperties,
-    propertyId,
-  );
+  const targets = registeredProperties.filter((p) => propertyIds.includes(p.id));
+  const schedules = registeredToGuestSchedules(targets);
 
   if (!isHydrated) {
     return <div className="h-32" aria-hidden />;
@@ -44,7 +42,7 @@ export function ScheduleSection({ propertyId }: ScheduleSectionProps) {
             <li key={schedule.id}>
               <TourScheduleCard
                 schedule={schedule}
-                propertyId={propertyId}
+                propertyId={schedule.apartmentId}
                 index={index}
               />
             </li>
