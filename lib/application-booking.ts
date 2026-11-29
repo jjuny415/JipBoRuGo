@@ -4,9 +4,9 @@ import { normalizeHostWording } from "@/lib/constants";
 import { BLANK_PROFILE } from "@/types/application";
 import type { AppliedBooking } from "@/types/schedule";
 
-/** 신청 건별 고유 ID */
-export function createApplicationId() {
-  return `app-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+/** 신청 문서 ID — 같은 일정에 한 사람당 한 건 (보안 규칙도 이 형식을 강제) */
+export function bookingIdFor(scheduleId: string, applicantId: string) {
+  return `${scheduleId}_${applicantId}`;
 }
 
 export function displayProfileField(value: string | undefined) {
@@ -22,8 +22,9 @@ export function normalizeAppliedBooking(
 ): AppliedBooking {
   return {
     version: 1,
-    id: raw.id ?? createApplicationId(),
+    id: raw.id ?? bookingIdFor(raw.scheduleId ?? "", raw.applicantId ?? ""),
     applicantId: raw.applicantId ?? `legacy-applicant-${index}`,
+    hostId: raw.hostId ?? "",
     scheduleId: raw.scheduleId ?? "",
     propertyId: raw.propertyId ?? "",
     apartmentName: raw.apartmentName ?? "",

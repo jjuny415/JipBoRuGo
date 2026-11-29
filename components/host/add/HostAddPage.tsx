@@ -8,7 +8,6 @@ import { motion } from "framer-motion";
 import { useApplication } from "@/components/providers/ApplicationProvider";
 import { HostFormShell } from "@/components/host/HostFormShell";
 import { AppLink } from "@/components/ui/AppLink";
-import { savePropertyToFirestore } from "@/lib/firebase-properties";
 import { ROUTES } from "@/lib/constants";
 import { toPath } from "@/lib/paths";
 import { trackEvent } from "@/lib/analytics";
@@ -273,10 +272,6 @@ export function HostAddPage() {
     router.push(
       isEditing ? `${ROUTES.mypage}?view=schedule&tab=opened` : ROUTES.home,
     );
-
-    void savePropertyToFirestore(property).catch((error) => {
-      console.error("Firestore Properties 저장 실패:", error);
-    });
   };
 
   return (

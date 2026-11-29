@@ -30,13 +30,13 @@ export function PaymentPage() {
   const payAmount = 0;
   const totalCharge = deposit;
 
-  const handleSlide = (value: number) => {
+  const handleSlide = async (value: number) => {
     setSlideProgress(value);
     if (value >= 100 && !isPaying) {
       setIsPaying(true);
-      const result = completePayment();
+      const result = await completePayment();
       if (!result.success) {
-        alert(result.message ?? "결제에 실패했습니다.");
+        alert(result.message ?? "티켓을 받지 못했어요. 잠시 후 다시 밀어 주세요.");
         setSlideProgress(0);
         setIsPaying(false);
         return;
@@ -159,7 +159,7 @@ export function PaymentPage() {
               min={0}
               max={100}
               value={slideProgress}
-              onChange={(e) => handleSlide(Number(e.target.value))}
+              onChange={(e) => void handleSlide(Number(e.target.value))}
               disabled={isPaying}
               className="slide-to-pay absolute inset-0 z-10 h-full w-full cursor-grab bg-transparent disabled:cursor-default"
               aria-label="밀어서 티켓 받기"

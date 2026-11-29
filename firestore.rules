@@ -6,57 +6,99 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // request.auth.uid == userKey (`${provider}:${uid}`) — 로그인 서버가 커스텀 토큰으로 발급
     function isSelf(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    // 운영자 — Admin 대시보드 계정 (.env.local ADMIN_EMAILS와 동기화)
+    // 운영자 — .env.local ADMIN_EMAILS와 동기화
     function isAdmin() {
       return isSignedIn()
         && request.auth.token.email == 'jjuny415@gmail.com';
     }
 
-    // 매물 creatorId == auth.uid (Reviews hostKey / Bookings propertyId)
-    function isPropertyCreator(propertyId) {
-      return isSignedIn()
-        && exists(/databases/$(database)/documents/Properties/$(propertyId))
-        && get(/databases/$(database)/documents/Properties/$(propertyId)).data.creatorId
-           == request.auth.uid;
+    function docPath(collectionName, id) {
+      return /databases/$(database)/documents/$(collectionName)/$(id);
     }
 
-    // users/{userKey} — 본인 또는 운영자
+    // users/{userKey} — 이름·전화·동의·사진·소개 템플릿
     match /users/{userId} {
       allow read: if isSelf(userId) || isAdmin();
       allow create, update, delete: if isSelf(userId);
     }
 
-    // Properties/{propertyId} — 로그인 사용자 조회, creator만 write
+    // Properties/{propertyId} — 투어 코스. 일정은 Schedules에 따로 둔다
+    // (예전 앱의 schedules 배열·localId 쓰기는 거절 → 지운 투어가 되살아나지 않게)
     match /Properties/{propertyId} {
+      function isCleanTour() {
+        return !request.resource.data.keys().hasAny(['schedules', 'localId', 'deletedAt']);
+      }
+
       allow read: if isSignedIn();
       allow create: if isSignedIn()
-        && request.resource.data.creatorId == request.auth.uid;
-      allow update, delete: if isSignedIn()
-        && (resource.data.creatorId == request.auth.uid || isAdmin());
+        && request.resource.data.creatorId == request.auth.uid
+        && isCleanTour();
+      allow update: if isSignedIn()
+        && resource.data.creatorId == request.auth.uid
+        && request.resource.data.creatorId == resource.data.creatorId
+        && isCleanTour();
+      allow delete: if isAdmin()
+        || (isSignedIn() && resource.data.creatorId == request.auth.uid);
     }
 
-    // Bookings/{bookingId}
-    // read: 전체 조회 — 앱이 collection sync + 호스트 신청자 목록에 사용 (MVP)
+    // Schedules/{scheduleId} — 투어 일정. 인원(enrolledCount)은 신청과 같은 쓰기에서만 +1
+    match /Schedules/{scheduleId} {
+      function isCreator() {
+        return isSignedIn() && resource.data.creatorId == request.auth.uid;
+      }
+
+      function changes() {
+        return request.resource.data.diff(resource.data).affectedKeys();
+      }
+
+      allow read: if isSignedIn();
+
+      allow create: if isSignedIn()
+        && request.resource.data.creatorId == request.auth.uid
+        && request.resource.data.enrolledCount == 0
+        && getAfter(docPath('Properties', request.resource.data.propertyId)).data.creatorId
+           == request.auth.uid;
+
+      // 동네 선배: 확정·완료만
+      allow update: if isCreator()
+        && changes().hasOnly(['status', 'completedAt']);
+
+      // 신청자: 자기 신청 문서를 같이 만들 때 인원 +1 (정원 안에서, 모집 중일 때만)
+      allow update: if isSignedIn()
+        && changes().hasOnly(['enrolledCount'])
+        && request.resource.data.enrolledCount == resource.data.enrolledCount + 1
+        && request.resource.data.enrolledCount <= resource.data.capacity
+        && resource.data.status == 'pending'
+        && !exists(docPath('Bookings', scheduleId + '_' + request.auth.uid))
+        && existsAfter(docPath('Bookings', scheduleId + '_' + request.auth.uid));
+
+      allow delete: if isAdmin()
+        || (isCreator() && resource.data.enrolledCount == 0);
+    }
+
+    // Bookings/{scheduleId}_{applicantId} — 한 사람은 한 일정에 한 번만
     match /Bookings/{bookingId} {
-      allow read: if isSignedIn();
-      allow create: if isSignedIn()
-        && request.resource.data.applicantId == request.auth.uid;
-      allow update: if isAdmin()
-        || (isSignedIn() && resource.data.applicantId == request.auth.uid)
-        || isPropertyCreator(resource.data.propertyId);
-      allow delete: if isAdmin();
-    }
+      // resource == null: 신청 전 "이미 신청했는지" 확인(없는 문서 조회) 허용
+      allow read: if isSignedIn()
+        && (resource == null
+          || resource.data.applicantId == request.auth.uid
+          || resource.data.hostId == request.auth.uid
+          || isAdmin());
 
-    // Reviews/{reviewId}
-    match /Reviews/{reviewId} {
-      allow read: if isSignedIn();
-      allow create: if isSignedIn();
-      allow update: if isAdmin() || isPropertyCreator(resource.data.hostKey);
-      allow delete: if isAdmin();
+      allow create: if isSignedIn()
+        && request.resource.data.applicantId == request.auth.uid
+        && bookingId == request.resource.data.scheduleId + '_' + request.auth.uid
+        && request.resource.data.hostId
+           == get(docPath('Schedules', request.resource.data.scheduleId)).data.creatorId
+        && getAfter(docPath('Schedules', request.resource.data.scheduleId)).data.enrolledCount
+           == get(docPath('Schedules', request.resource.data.scheduleId)).data.enrolledCount + 1;
+
+      allow update, delete: if isAdmin();
     }
 
     // apartmentPhotos/{kaptCode} — 누구나 조회(커버), 쓰기는 Admin API만

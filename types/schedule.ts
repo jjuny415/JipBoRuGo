@@ -29,6 +29,8 @@ export interface AppliedBooking {
   id: string;
   /** 미래주민 계정 ID — `${provider}:${uid}` */
   applicantId: string;
+  /** 투어를 연 동네 선배 계정 ID — 신청자 목록 조회·보안 규칙용 */
+  hostId: string;
   scheduleId: string;
   propertyId: string;
   apartmentName: string;

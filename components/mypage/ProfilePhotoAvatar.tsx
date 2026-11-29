@@ -4,8 +4,9 @@
 
 import { useRef } from "react";
 import { useApp } from "@/components/providers/AppProvider";
+import { readFileAsDataUrl, toProfilePhotoDataUrl } from "@/lib/image-resize";
 
-const MAX_FILE_SIZE = 2 * 1024 * 1024;
+const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const ACCEPT = "image/jpeg,image/png,image/webp,image/gif";
 
 interface ProfilePhotoAvatarProps {
@@ -31,20 +32,16 @@ export function ProfilePhotoAvatar({ displayName }: ProfilePhotoAvatarProps) {
     }
 
     if (file.size > MAX_FILE_SIZE) {
-      alert("이미지 크기는 2MB 이하여야 합니다.");
+      alert("사진은 10MB 이하로 골라 주세요.");
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setProfilePhotoUrl(reader.result);
-      }
-    };
-    reader.onerror = () => {
-      alert("이미지를 불러오지 못했습니다. 다시 시도해 주세요.");
-    };
-    reader.readAsDataURL(file);
+    void readFileAsDataUrl(file)
+      .then(toProfilePhotoDataUrl)
+      .then(setProfilePhotoUrl)
+      .catch(() => {
+        alert("사진을 불러오지 못했어요. 다른 사진으로 다시 시도해 주세요.");
+      });
   };
 
   return (
@@ -56,7 +53,7 @@ export function ProfilePhotoAvatar({ displayName }: ProfilePhotoAvatarProps) {
         aria-label="프로필 사진 변경"
       >
         {profilePhotoUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element -- localStorage data URL
+          // eslint-disable-next-line @next/next/no-img-element -- 프로필 문서의 data URL
           <img
             src={profilePhotoUrl}
             alt={`${displayName} 프로필 사진`}

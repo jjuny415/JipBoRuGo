@@ -6,7 +6,7 @@ export const STORAGE_KEYS = {
   appMode: "zipborugo:app-mode",
   userInfo: "userInfo",
   authUser: "zipborugo:auth-user",
-  /** 사용자 ID(provider:uid)별 데이터 — `zipborugo:user-store:{userKey}` */
+  /** 계정별 기기 저장(작성 중 초안·고른 일정) — `zipborugo:user-store:{userKey}` */
   userStorePrefix: "zipborugo:user-store:",
   profile: "zipborugo:profile",
   schedules: "zipborugo:schedules",

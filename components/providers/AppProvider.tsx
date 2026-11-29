@@ -1,6 +1,6 @@
 "use client";
 
-// Page: Layout-3~6 — AppContext (단일 모드)
+// Page: Layout-3~6 — AppContext (단일 모드) · 로그인 상태 + 프로필(Firestore users 원본)
 
 import {
   createContext,
@@ -8,6 +8,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { DEFAULT_PARTICIPANT_NAME, DEFAULT_PHONE } from "@/lib/constants";
@@ -23,21 +24,29 @@ import { auth } from "@/lib/firebase";
 import { onAuthStateChanged } from "firebase/auth";
 import { getAuthUserKey } from "@/lib/tour-card";
 import {
+  EMPTY_USER_PROFILE,
   isUserOnboarded,
-  loadUserStore,
-  patchUserStore,
-  refreshUserStoreFromCloud,
-  syncProfilePhoto,
-  syncUserInfo,
-  syncUserPhone,
-} from "@/lib/user-store";
+  saveUserProfile,
+  subscribeUserProfile,
+  type UserProfileDoc,
+} from "@/lib/user-db";
+import {
+  dropLegacyProfileFields,
+  readLegacyProfile,
+  removeLegacyStorage,
+} from "@/lib/local-user-state";
+import { DEFAULT_HOST_GUIDE } from "@/lib/host-defaults";
+import { toProfilePhotoDataUrl } from "@/lib/image-resize";
 import type { AppMode, UserInfo } from "@/types/user";
 import type { AuthUser } from "@/types/auth";
-import type { UserKey } from "@/types/user-store";
+import type { HostGuideTemplates } from "@/types/host-property";
 import { trackEvent } from "@/lib/analytics";
 
 /** 앱은 단일 모드 — 분석 이벤트 태깅 호환용 고정값 */
 const APP_MODE: AppMode = "guest";
+
+/** 오프라인이라 서버 확인이 늦을 때 기기 사본만으로 진행하기까지 기다리는 시간 */
+const PROFILE_CONFIRM_TIMEOUT_MS = 4000;
 
 interface AppContextValue {
   displayName: string;
@@ -45,45 +54,90 @@ interface AppContextValue {
   userInfo: UserInfo | null;
   authUser: AuthUser | null;
   /** `${provider}:${uid}` — 모든 사용자 데이터의 단일 키 */
-  userKey: UserKey | null;
+  userKey: string | null;
   isAuthenticated: boolean;
   isOnboarded: boolean;
   profilePhotoUrl: string | null;
+  hostGuideTemplates: HostGuideTemplates;
   appMode: AppMode;
   isHydrated: boolean;
   signIn: (user: AuthUser) => void;
   signOut: () => Promise<void>;
   completeOnboarding: (info: UserInfo) => void;
-  updateUserPhone: (phone: string) => void;
-  resetUserInfo: () => void;
   setProfilePhotoUrl: (url: string | null) => void;
+  saveHostGuideTemplates: (templates: HostGuideTemplates) => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
 
-function applyUserSession(
-  userKey: UserKey,
-  setters: {
-    setUserInfo: (v: UserInfo | null) => void;
-    setProfilePhotoUrlState: (v: string | null) => void;
-  },
-) {
-  const store = loadUserStore(userKey);
-  setters.setUserInfo(store.userInfo);
-  setters.setProfilePhotoUrlState(store.profilePhotoUrl);
+function isDefaultTemplates(templates: HostGuideTemplates): boolean {
+  return (Object.keys(DEFAULT_HOST_GUIDE) as (keyof HostGuideTemplates)[]).every(
+    (key) => templates[key] === DEFAULT_HOST_GUIDE[key],
+  );
+}
+
+/** 예전에 기기에만 남은 프로필 중 클라우드에 없는 값만 1회 올린다 */
+async function uploadLegacyProfile(
+  userKey: string,
+  current: UserProfileDoc,
+): Promise<void> {
+  const legacy = readLegacyProfile(userKey);
+  if (!legacy) return;
+
+  const patch: Partial<UserProfileDoc> = {};
+  if (legacy.userInfo) {
+    const cur = current.userInfo;
+    const merged: UserInfo = {
+      name: cur?.name || legacy.userInfo.name,
+      role: cur?.role ?? legacy.userInfo.role,
+      phone: cur?.phone || legacy.userInfo.phone,
+      legalConsentAt: cur?.legalConsentAt || legacy.userInfo.legalConsentAt,
+    };
+    if (
+      merged.name !== cur?.name ||
+      merged.phone !== cur?.phone ||
+      merged.legalConsentAt !== cur?.legalConsentAt
+    ) {
+      patch.userInfo = merged;
+    }
+  }
+  if (legacy.profilePhotoUrl && !current.profilePhotoUrl) {
+    try {
+      patch.profilePhotoUrl = await toProfilePhotoDataUrl(legacy.profilePhotoUrl);
+    } catch {
+      // 사진을 못 읽으면 건너뛴다
+    }
+  }
+  if (legacy.hostGuideTemplates && isDefaultTemplates(current.hostGuideTemplates)) {
+    patch.hostGuideTemplates = legacy.hostGuideTemplates;
+  }
+
+  if (Object.keys(patch).length > 0) {
+    await saveUserProfile(userKey, patch);
+  }
+  dropLegacyProfileFields(userKey);
 }
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [userInfo, setUserInfo] = useState<UserInfo | null>(null);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   /** 서버 세션(쿠키)·방금 로그인으로 검증된 신원인지 */
   const [sessionTrusted, setSessionTrusted] = useState(false);
-  const [profilePhotoUrl, setProfilePhotoUrlState] = useState<string | null>(
-    null,
+  const [authBooted, setAuthBooted] = useState(false);
+  /** Firebase 로그인 uid — undefined: 아직 확인 전 */
+  const [firebaseUid, setFirebaseUid] = useState<string | null | undefined>(
+    undefined,
   );
-  const [isHydrated, setIsHydrated] = useState(false);
+  const [profile, setProfile] = useState<UserProfileDoc>(EMPTY_USER_PROFILE);
+  /** 프로필을 다 불러온 계정 키 ("": 로그인 전) — 계정이 바뀐 직후 빈 프로필로 온보딩이 번쩍이지 않게 */
+  const [profileReadyFor, setProfileReadyFor] = useState<string | null>(null);
+  const migratedFor = useRef<string | null>(null);
 
   const userKey = useMemo(() => getAuthUserKey(authUser), [authUser]);
+
+  useEffect(() => {
+    removeLegacyStorage();
+    return onAuthStateChanged(auth, (user) => setFirebaseUid(user?.uid ?? null));
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -119,11 +173,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         saveAuthUser(restored);
         setAuthUser(restored);
         setSessionTrusted(true);
-        const key = getAuthUserKey(restored);
-        if (key) {
-          applyUserSession(key, { setUserInfo, setProfilePhotoUrlState });
-        }
-        setIsHydrated(true);
+        setAuthBooted(true);
         return;
       }
 
@@ -134,21 +184,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (cancelled) return;
         setAuthUser(null);
         setSessionTrusted(false);
-        setUserInfo(null);
-        setProfilePhotoUrlState(null);
-        setIsHydrated(true);
+        setAuthBooted(true);
         return;
       }
 
       // 로컬 개발만: localStorage 폴백 (Admin JSON 없이도 UI 확인 가능)
-      const storedAuth = loadAuthUser();
-      setAuthUser(storedAuth);
+      setAuthUser(loadAuthUser());
       setSessionTrusted(false);
-      const key = getAuthUserKey(storedAuth);
-      if (key) {
-        applyUserSession(key, { setUserInfo, setProfilePhotoUrlState });
-      }
-      setIsHydrated(true);
+      setAuthBooted(true);
     };
 
     void boot();
@@ -158,39 +201,60 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!isHydrated || !userKey) return;
+    if (!authBooted || firebaseUid === undefined) return;
+    setProfile(EMPTY_USER_PROFILE);
 
-    applyUserSession(userKey, { setUserInfo, setProfilePhotoUrlState });
-
-    const syncFromCloud = () => {
-      void refreshUserStoreFromCloud(userKey).then((merged) => {
-        setUserInfo(merged.userInfo);
-        setProfilePhotoUrlState(merged.profilePhotoUrl);
-      });
-    };
-
-    if (auth.currentUser) {
-      syncFromCloud();
+    // 로그인 전이거나, Firebase 로그인 없이 화면만 보는 로컬 개발 환경
+    if (!userKey || (auth.currentUser?.uid ?? firebaseUid) !== userKey) {
+      setProfileReadyFor(userKey ?? "");
+      return;
     }
 
-    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
-      if (firebaseUser) {
-        syncFromCloud();
-      }
-    });
+    const markReady = () => setProfileReadyFor(userKey);
+    let fallback: ReturnType<typeof setTimeout> | null = null;
+    const clearFallback = () => {
+      if (fallback) clearTimeout(fallback);
+      fallback = null;
+    };
 
-    return unsubscribe;
-  }, [userKey, isHydrated]);
+    const unsubscribe = subscribeUserProfile(
+      userKey,
+      (doc, confirmed) => {
+        if (!doc && !confirmed) {
+          fallback ??= setTimeout(markReady, PROFILE_CONFIRM_TIMEOUT_MS);
+          return;
+        }
+        clearFallback();
+        const current = doc ?? EMPTY_USER_PROFILE;
+        setProfile(current);
+        markReady();
+
+        if (confirmed && migratedFor.current !== userKey) {
+          migratedFor.current = userKey;
+          void uploadLegacyProfile(userKey, current).catch((error) => {
+            migratedFor.current = null;
+            console.warn("기기에 남은 프로필 업로드 실패:", error);
+          });
+        }
+      },
+      (error) => {
+        clearFallback();
+        console.warn("프로필 불러오기 실패:", error);
+        markReady();
+      },
+    );
+
+    return () => {
+      clearFallback();
+      unsubscribe();
+    };
+  }, [authBooted, userKey, firebaseUid]);
 
   const signIn = useCallback((user: AuthUser) => {
     saveAuthUser(user);
     setAuthUser(user);
     setSessionTrusted(true);
     trackEvent("login", { provider: user.provider });
-    const key = getAuthUserKey(user);
-    if (key) {
-      applyUserSession(key, { setUserInfo, setProfilePhotoUrlState });
-    }
   }, []);
 
   const signOut = useCallback(async () => {
@@ -198,47 +262,42 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     clearAuthUser();
     setAuthUser(null);
     setSessionTrusted(false);
-    setUserInfo(null);
-    setProfilePhotoUrlState(null);
+    setProfile(EMPTY_USER_PROFILE);
   }, []);
+
+  const saveProfilePatch = useCallback(
+    (patch: Partial<UserProfileDoc>) => {
+      setProfile((prev) => ({ ...prev, ...patch }));
+      if (!userKey) return;
+      void saveUserProfile(userKey, patch).catch((error) => {
+        console.warn("프로필 저장 실패:", error);
+      });
+    },
+    [userKey],
+  );
 
   const completeOnboarding = useCallback(
     (info: UserInfo) => {
-      if (!userKey) return;
-      const store = syncUserInfo(userKey, info);
-      setUserInfo(store.userInfo);
+      saveProfilePatch({ userInfo: info });
       trackEvent("onboarding_complete", { name: info.name }, APP_MODE);
     },
-    [userKey],
+    [saveProfilePatch],
   );
-
-  const updateUserPhone = useCallback(
-    (phone: string) => {
-      if (!userKey) return;
-      const store = syncUserPhone(userKey, phone);
-      setUserInfo(store.userInfo);
-    },
-    [userKey],
-  );
-
-  const resetUserInfo = useCallback(() => {
-    if (!userKey) return;
-    patchUserStore(userKey, { userInfo: null });
-    setUserInfo(null);
-  }, [userKey]);
 
   const setProfilePhotoUrl = useCallback(
-    (url: string | null) => {
-      setProfilePhotoUrlState(url);
-      if (userKey) {
-        syncProfilePhoto(userKey, url);
-      }
-    },
-    [userKey],
+    (url: string | null) => saveProfilePatch({ profilePhotoUrl: url }),
+    [saveProfilePatch],
+  );
+
+  const saveHostGuideTemplates = useCallback(
+    (templates: HostGuideTemplates) =>
+      saveProfilePatch({ hostGuideTemplates: templates }),
+    [saveProfilePatch],
   );
 
   const isAuthenticated =
     authUser !== null && (sessionTrusted || isLocalDevHost());
+  const { userInfo, profilePhotoUrl, hostGuideTemplates } = profile;
 
   const value = useMemo(
     () => ({
@@ -253,14 +312,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       isAuthenticated,
       isOnboarded: isUserOnboarded(userInfo),
       profilePhotoUrl,
+      hostGuideTemplates,
       appMode: APP_MODE,
-      isHydrated,
+      isHydrated: authBooted && profileReadyFor === (userKey ?? ""),
       signIn,
       signOut,
       completeOnboarding,
-      updateUserPhone,
-      resetUserInfo,
       setProfilePhotoUrl,
+      saveHostGuideTemplates,
     }),
     [
       userInfo,
@@ -268,13 +327,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       userKey,
       isAuthenticated,
       profilePhotoUrl,
-      isHydrated,
+      hostGuideTemplates,
+      authBooted,
+      profileReadyFor,
       signIn,
       signOut,
       completeOnboarding,
-      updateUserPhone,
-      resetUserInfo,
       setProfilePhotoUrl,
+      saveHostGuideTemplates,
     ],
   );
 
