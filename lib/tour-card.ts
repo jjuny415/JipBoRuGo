@@ -50,18 +50,17 @@ export function withBookingCounts(
   return changed ? next : properties;
 }
 
-/** 같은 단지 판별 키 — 단지 코드 우선, 없으면 공백 무시한 단지명 */
-export function getComplexKey(
-  property: Pick<RegisteredProperty, "kaptCode" | "name">,
-): string {
-  const code = property.kaptCode?.trim();
-  if (code) return `kapt:${code}`;
-  return `name:${property.name.replace(/\s+/g, "").toLowerCase()}`;
+function normalizeComplexName(name: string): string {
+  return name
+    .replace(/\(.*?\)/g, "")
+    .replace(/\s+/g, "")
+    .replace(/아파트$/, "")
+    .toLowerCase();
 }
 
 export interface ComplexGroup {
   key: string;
-  /** 첫 화면 카드에 쓰는 대표 투어 — 신청 가능한 일정이 있는 투어 우선 */
+  /** 첫 화면 카드에 쓰는 대표 투어 — 사진 있는 투어, 그다음 신청 가능한 투어 우선 */
   representative: RegisteredProperty;
   tours: RegisteredProperty[];
 }
@@ -72,23 +71,73 @@ function hasOpenSchedule(property: RegisteredProperty): boolean {
   );
 }
 
-/** 첫 화면은 단지당 카드 한 장 — 등록 순서대로 단지를 묶는다 */
+function hasPhoto(property: RegisteredProperty): boolean {
+  return Boolean(
+    property.kaptCode?.trim() ||
+      property.photoUrl?.trim() ||
+      property.imageUrl?.trim(),
+  );
+}
+
+function pickRepresentative(tours: RegisteredProperty[]): RegisteredProperty {
+  const score = (p: RegisteredProperty) =>
+    (hasPhoto(p) ? 2 : 0) + (hasOpenSchedule(p) ? 1 : 0);
+  return tours.reduce((best, p) => (score(p) > score(best) ? p : best));
+}
+
+/**
+ * 첫 화면은 단지당 카드 한 장 — 단지 코드가 같으면 같은 단지.
+ * 단지 코드 없이 예전에 만든 투어는 같은 이름의 단지에 합친다.
+ */
 export function groupPropertiesByComplex(
   properties: RegisteredProperty[],
 ): ComplexGroup[] {
-  const groups = new Map<string, RegisteredProperty[]>();
-  for (const property of properties) {
-    const key = getComplexKey(property);
-    const list = groups.get(key);
-    if (list) list.push(property);
-    else groups.set(key, [property]);
-  }
+  const groups = new Map<string, { first: number; tours: RegisteredProperty[] }>();
+  const keyByName = new Map<string, string>();
 
-  return [...groups.entries()].map(([key, tours]) => ({
-    key,
-    representative: tours.find(hasOpenSchedule) ?? tours[0]!,
-    tours,
-  }));
+  const add = (key: string, property: RegisteredProperty, index: number) => {
+    const group = groups.get(key);
+    if (group) {
+      group.tours.push(property);
+      group.first = Math.min(group.first, index);
+    } else {
+      groups.set(key, { first: index, tours: [property] });
+    }
+  };
+
+  properties.forEach((property, index) => {
+    const code = property.kaptCode?.trim();
+    if (!code) return;
+    const key = `kapt:${code}`;
+    add(key, property, index);
+    const name = normalizeComplexName(property.name);
+    if (!keyByName.has(name)) keyByName.set(name, key);
+  });
+
+  properties.forEach((property, index) => {
+    if (property.kaptCode?.trim()) return;
+    const name = normalizeComplexName(property.name);
+    add(keyByName.get(name) ?? `name:${name}`, property, index);
+  });
+
+  return [...groups.entries()]
+    .sort(([, a], [, b]) => a.first - b.first)
+    .map(([key, { tours }]) => ({
+      key,
+      representative: pickRepresentative(tours),
+      tours,
+    }));
+}
+
+/** 이 투어와 같은 단지로 묶이는 투어 id 목록 (상세 화면 일정용) */
+export function getSameComplexTourIds(
+  properties: RegisteredProperty[],
+  propertyId: string,
+): string[] {
+  const group = groupPropertiesByComplex(properties).find((g) =>
+    g.tours.some((t) => t.id === propertyId),
+  );
+  return group ? group.tours.map((t) => t.id) : [propertyId];
 }
 
 export function isTourCreator(
