@@ -19,6 +19,7 @@ export const DEFAULT_HOST_GUIDE: HostGuideDetail = {
 /** 예전 기본값·저장 템플릿 — 미팅 장소 입력란은 공란으로 시작 */
 const LEGACY_MEETING_PLACE_VALUES = new Set([
   "마포프레스티지자이 단지 정문 앞 벤치",
+  "마포프레스티지자이 단지 내 다온부동산 사무실",
   "단지 정문 앞 벤치",
   "단지 내 안내 데스크",
 ]);
@@ -80,7 +81,7 @@ export function createEmptyDraft(): HostRegistrationDraft {
     guideDetail: { ...DEFAULT_HOST_GUIDE },
     saveGuideDefaults: {
       transportationParking: true,
-      meetingPlace: true,
+      meetingPlace: false,
       tourCourseGuide: true,
       precautions: true,
       hostContact: true,

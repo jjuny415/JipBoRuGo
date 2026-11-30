@@ -1,12 +1,12 @@
 "use client";
 
 // Page: Layout-7.4 (My Page 일정 — 내가 연 투어)
+// 같은 투어·같은 날은 카드 하나, 시간대만 각각 (신청·삭제도 시간대별)
 
 import { useApplication } from "@/components/providers/ApplicationProvider";
 import { useApp } from "@/components/providers/AppProvider";
 import { AppLink } from "@/components/ui/AppLink";
 import {
-  HostTourScheduleCard,
   HOST_CARD_ACTION_CLASS,
   HOST_CARD_BADGE_MUTED,
 } from "@/components/host/HostTourScheduleCard";
@@ -14,96 +14,132 @@ import {
   groupHostTourCardsByPhase,
   type HostDashboardScheduleItem,
 } from "@/lib/host-schedule-status";
+import { groupByTourDay, splitScheduleDate } from "@/lib/host-utils";
 import { ROUTES } from "@/lib/constants";
 import { getAuthUserKey } from "@/lib/tour-card";
 import { toPath } from "@/lib/paths";
 import {
   popButton,
+  popCard,
   popEmptyState,
   popPanelSky,
   popSectionTitle,
   popSticker,
 } from "@/lib/pop-ui";
 
-function HostDashboardCard({
-  item,
-  confirmHref,
-  editHref,
+function HostDashboardDayCard({
+  items,
   onDelete,
-  showDelete,
 }: {
-  item: HostDashboardScheduleItem;
-  confirmHref: string;
-  editHref: string;
-  onDelete?: () => void;
-  showDelete?: boolean;
+  items: HostDashboardScheduleItem[];
+  onDelete: (item: HostDashboardScheduleItem) => void;
 }) {
-  const canEdit = item.tourCardPhase !== "completed";
+  const head = items[0];
+  const { date, day } = splitScheduleDate(head.dateLabel);
+  const dateLine = [date, day].filter(Boolean).join(" · ");
+  const canEdit = head.tourCardPhase !== "completed";
+  const editHref = toPath(ROUTES.hostAdd, { propertyId: head.propertyId });
 
   return (
-    <HostTourScheduleCard
-      propertyName={item.propertyName}
-      dateLabel={item.dateLabel}
-      timeRange={item.timeRange}
-      tourNote={item.listingNote}
-      href={confirmHref}
-      action={
-        item.tourCardPhase === "completed" ? (
-          <span className={HOST_CARD_BADGE_MUTED}>투어 완료</span>
-        ) : (
-          <span className={HOST_CARD_ACTION_CLASS}>
-            신청 {item.enrolledCount}명/{item.capacity}명
-          </span>
-        )
-      }
-      manageAction={
-        canEdit || showDelete ? (
-          <div className="flex flex-col items-end gap-1.5">
-            {canEdit ? (
+    <article className={`${popCard} p-4`}>
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <p className="text-[13px] font-bold leading-snug text-primary">
+            {head.propertyName}
+          </p>
+          {head.listingNote ? (
+            <p className="text-[15px] font-bold leading-snug text-soft-black">
+              {head.listingNote}
+            </p>
+          ) : null}
+          <p className="text-[12px] font-medium leading-snug text-muted">
+            {dateLine}
+          </p>
+        </div>
+        {canEdit ? (
+          <AppLink
+            href={editHref}
+            className="shrink-0 text-[11px] font-semibold text-primary underline underline-offset-2"
+          >
+            수정
+          </AppLink>
+        ) : null}
+      </div>
+
+      <ul className="mt-3 divide-y divide-soft-black/10 border-t border-soft-black/10">
+        {items.map((item) => {
+          const detailHref = toPath(ROUTES.tourScheduleDetail, {
+            propertyId: item.propertyId,
+            scheduleId: item.scheduleId,
+          });
+          const canDelete =
+            item.tourCardPhase === "has_applicants" && item.enrolledCount === 0;
+
+          return (
+            <li
+              key={item.scheduleId}
+              className="flex items-center gap-3 py-2.5 first:pt-3 last:pb-0"
+            >
               <AppLink
-                href={editHref}
-                className="text-[11px] font-semibold text-primary underline underline-offset-2"
+                href={detailHref}
+                className="min-w-0 flex-1 text-[13px] font-semibold leading-snug text-soft-black outline-none"
               >
-                수정
+                {item.timeRange}
               </AppLink>
-            ) : null}
-            {showDelete && onDelete ? (
-              <button
-                type="button"
-                onClick={onDelete}
-                className="text-[11px] font-semibold text-muted underline underline-offset-2"
-              >
-                삭제
-              </button>
-            ) : null}
-          </div>
-        ) : null
-      }
-    />
+
+              <div className="flex shrink-0 flex-col items-end gap-1.5">
+                {item.tourCardPhase === "completed" ? (
+                  <span className={HOST_CARD_BADGE_MUTED}>투어 완료</span>
+                ) : (
+                  <AppLink href={detailHref} className={HOST_CARD_ACTION_CLASS}>
+                    신청 {item.enrolledCount}명/{item.capacity}명
+                  </AppLink>
+                )}
+                {canDelete ? (
+                  <button
+                    type="button"
+                    onClick={() => onDelete(item)}
+                    className="text-[11px] font-semibold text-muted underline underline-offset-2"
+                  >
+                    삭제
+                  </button>
+                ) : null}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </article>
   );
 }
 
 function HostDashboardSection({
   title,
   items,
-  renderCard,
+  onDelete,
 }: {
   title: string;
   items: HostDashboardScheduleItem[];
-  renderCard: (item: HostDashboardScheduleItem) => React.ReactNode;
+  onDelete: (item: HostDashboardScheduleItem) => void;
 }) {
+  const cards = groupByTourDay(items, (item) => item.propertyId);
+
   return (
     <section className="mb-6">
       <div className="mb-3 flex items-center gap-2">
         <h3 className={popSectionTitle}>{title}</h3>
-        <span className={popSticker}>{items.length}건</span>
+        <span className={popSticker}>{cards.length}건</span>
       </div>
-      {items.length === 0 ? (
+      {cards.length === 0 ? (
         <p className={popEmptyState}>일정이 없습니다</p>
       ) : (
         <ul className="flex flex-col gap-2">
-          {items.map((item) => (
-            <li key={item.scheduleId}>{renderCard(item)}</li>
+          {cards.map((group) => (
+            <li
+              key={`${group[0].propertyId}|${group[0].dateLabel}|${group[0].scheduleId}`}
+            >
+              <HostDashboardDayCard items={group} onDelete={onDelete} />
+            </li>
           ))}
         </ul>
       )}
@@ -130,31 +166,12 @@ export function HostScheduleDashboardSection() {
     creatorId,
   );
 
-  const detailHref = (item: HostDashboardScheduleItem) =>
-    toPath(ROUTES.tourScheduleDetail, {
-      propertyId: item.propertyId,
-      scheduleId: item.scheduleId,
-    });
-
-  const editHref = (item: HostDashboardScheduleItem) =>
-    toPath(ROUTES.hostAdd, { propertyId: item.propertyId });
-
-  const renderCard = (item: HostDashboardScheduleItem) => (
-    <HostDashboardCard
-      item={item}
-      confirmHref={detailHref(item)}
-      editHref={editHref(item)}
-      showDelete={
-        item.tourCardPhase === "has_applicants" && item.enrolledCount === 0
-      }
-      onDelete={() => {
-        const result = deleteTourSchedule(item.propertyId, item.scheduleId);
-        if (!result.success) {
-          alert(result.message);
-        }
-      }}
-    />
-  );
+  const onDelete = (item: HostDashboardScheduleItem) => {
+    const result = deleteTourSchedule(item.propertyId, item.scheduleId);
+    if (!result.success) {
+      alert(result.message);
+    }
+  };
 
   if (!creatorId) {
     return (
@@ -194,19 +211,19 @@ export function HostScheduleDashboardSection() {
   return (
     <div className="pb-4">
       <HostDashboardSection
-        title={`1. 모집중 ${hasApplicants.length}건`}
+        title={`1. 모집중 ${groupByTourDay(hasApplicants, (i) => i.propertyId).length}건`}
         items={hasApplicants}
-        renderCard={renderCard}
+        onDelete={onDelete}
       />
       <HostDashboardSection
-        title={`2. 승인 완료 ${approved.length}건`}
+        title={`2. 승인 완료 ${groupByTourDay(approved, (i) => i.propertyId).length}건`}
         items={approved}
-        renderCard={renderCard}
+        onDelete={onDelete}
       />
       <HostDashboardSection
-        title={`3. 투어 완료 ${completed.length}건`}
+        title={`3. 투어 완료 ${groupByTourDay(completed, (i) => i.propertyId).length}건`}
         items={completed}
-        renderCard={renderCard}
+        onDelete={onDelete}
       />
     </div>
   );

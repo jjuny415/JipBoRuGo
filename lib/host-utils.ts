@@ -45,6 +45,35 @@ export function schedulesOverlap(
   return aStart < bEnd && bStart < aEnd;
 }
 
+/** "11:30 AM ~ 12:30 PM" → 시작 시각(분) */
+export function timeRangeStartMinutes(timeRange: string) {
+  const matched = timeRange.match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i);
+  if (!matched) return 0;
+  const hour = (Number(matched[1]) % 12) + (matched[3].toUpperCase() === "PM" ? 12 : 0);
+  return toMinutes(hour, Number(matched[2]));
+}
+
+/** 같은 투어·같은 날 일정을 카드 하나로 — 날짜순, 카드 안은 시작 시각순 */
+export function groupByTourDay<T extends { dateLabel: string; timeRange: string }>(
+  items: T[],
+  propertyIdOf: (item: T) => string,
+): T[][] {
+  const groups = new Map<string, T[]>();
+  for (const item of items) {
+    const key = `${propertyIdOf(item)}|${item.dateLabel}`;
+    const group = groups.get(key);
+    if (group) group.push(item);
+    else groups.set(key, [item]);
+  }
+  const start = (item: T) => timeRangeStartMinutes(item.timeRange);
+  return [...groups.values()]
+    .map((group) => group.sort((a, b) => start(a) - start(b)))
+    .sort(
+      (a, b) =>
+        a[0].dateLabel.localeCompare(b[0].dateLabel) || start(a[0]) - start(b[0]),
+    );
+}
+
 export function registeredToGuestSchedules(
   properties: RegisteredProperty[],
   propertyId?: string,

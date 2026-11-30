@@ -228,7 +228,8 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
     (editingPropertyId?: string) => {
       const draft: HostRegistrationDraft = {
         ...createEmptyDraft(),
-        guideDetail: { ...hostGuideTemplates },
+        // 미팅 장소는 예시로 채우지 않고 빈 입력란으로 시작
+        guideDetail: { ...hostGuideTemplates, meetingPlace: "" },
         editingPropertyId,
       };
       setRegistrationDraft(draft);

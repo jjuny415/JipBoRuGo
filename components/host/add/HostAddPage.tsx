@@ -20,6 +20,7 @@ import {
   type AptSearchResult,
 } from "@/lib/apartment-client";
 import { refreshApartmentCoverMap } from "@/lib/apartment-photos-store";
+import { sanitizeMeetingPlace } from "@/lib/host-defaults";
 import { TOUR_IMAGE_PLACEHOLDER } from "@/lib/tour-image";
 
 const MIN_HOUSEHOLDS = 200;
@@ -47,6 +48,7 @@ export function HostAddPage() {
     registrationDraft,
     registeredProperties,
     updateRegistrationDraft,
+    updateDraftGuideField,
     resetRegistrationDraft,
     finalizePropertyRegistration,
     getPropertyById,
@@ -102,6 +104,16 @@ export function HostAddPage() {
       pendingSchedules: [],
     });
   }, [searchParams, getPropertyById, updateRegistrationDraft]);
+
+  // 예전 예시 문구가 남아 있으면 빈 입력란으로
+  useEffect(() => {
+    const current = registrationDraft.guideDetail.meetingPlace;
+    const sanitized = sanitizeMeetingPlace(current);
+    if (sanitized !== current) {
+      updateDraftGuideField("meetingPlace", sanitized);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 진입 시 예시 문구 1회 정리
+  }, []);
 
   // 페이지 진입 시 단지 목록을 미리 적재 (검색창 도달 전 캐시 준비)
   useEffect(() => {
@@ -208,8 +220,6 @@ export function HostAddPage() {
   const existingSchedules = editingProperty?.schedules ?? [];
   const pendingSchedules = registrationDraft.pendingSchedules;
   const timeCount = pendingSchedules.length + existingSchedules.length;
-  const meetingPlace =
-    registrationDraft.guideDetail.meetingPlace?.trim() ?? "";
   const selectedComponents = registrationDraft.tourComponents ?? [];
   const hasApartment = Boolean(registrationDraft.name);
   const typedWithoutSelect =
@@ -434,61 +444,67 @@ export function HostAddPage() {
             언제, 어디서 만날지 정해 주세요.
           </p>
 
-          {timeCount > 0 || meetingPlace ? (
-            <div className="mb-3 space-y-3 rounded-[1.25rem] bg-white/80 px-4 py-3.5 shadow-[0_4px_14px_rgba(255,90,31,0.06)]">
-              {meetingPlace ? (
-                <div>
-                  <p className="text-[12px] font-semibold text-primary">
-                    미팅 장소
-                  </p>
-                  <p className="mt-1 text-[14px] font-medium leading-snug text-soft-black">
-                    {meetingPlace}
-                  </p>
-                </div>
-              ) : null}
-
-              {timeCount > 0 ? (
-                <div>
-                  <p className="text-[12px] font-semibold text-primary">
-                    투어 일정
-                  </p>
-                  <ul className="mt-1.5 space-y-1.5">
-                    {existingSchedules.map((slot, index) => (
-                      <li
-                        key={slot.id}
-                        className="text-[14px] font-medium leading-snug text-soft-black"
-                      >
-                        <span className="text-muted">{index + 1}. </span>
-                        {slot.dateLabel}
-                        <span className="mx-1 text-muted">·</span>
-                        {slot.timeRange}
-                      </li>
-                    ))}
-                    {pendingSchedules.map((slot, index) => (
-                      <li
-                        key={`pending-${slot.dateLabel}-${slot.timeRange}-${index}`}
-                        className="text-[14px] font-medium leading-snug text-soft-black"
-                      >
-                        <span className="text-muted">
-                          {existingSchedules.length + index + 1}.{" "}
-                        </span>
-                        {slot.dateLabel}
-                        <span className="mx-1 text-muted">·</span>
-                        {slot.timeRange}
-                        <span className="ml-1 text-[12px] font-semibold text-primary">
-                          (추가 예정)
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : (
-                <p className="text-[13px] font-medium text-muted">
-                  아직 일정이 없어요.
-                </p>
-              )}
+          <div className="mb-3 space-y-3 rounded-[1.25rem] bg-white/80 px-4 py-3.5 shadow-[0_4px_14px_rgba(255,90,31,0.06)]">
+            <div>
+              <label
+                htmlFor="host-add-meeting-place"
+                className="text-[12px] font-semibold text-primary"
+              >
+                미팅 장소
+              </label>
+              <input
+                id="host-add-meeting-place"
+                type="text"
+                value={registrationDraft.guideDetail.meetingPlace}
+                onChange={(e) =>
+                  updateDraftGuideField("meetingPlace", e.target.value)
+                }
+                placeholder="만날 장소를 적어 주세요"
+                className={`${hostInput} mt-1.5`}
+              />
             </div>
-          ) : null}
+
+            {timeCount > 0 ? (
+              <div>
+                <p className="text-[12px] font-semibold text-primary">
+                  투어 일정
+                </p>
+                <ul className="mt-1.5 space-y-1.5">
+                  {existingSchedules.map((slot, index) => (
+                    <li
+                      key={slot.id}
+                      className="text-[14px] font-medium leading-snug text-soft-black"
+                    >
+                      <span className="text-muted">{index + 1}. </span>
+                      {slot.dateLabel}
+                      <span className="mx-1 text-muted">·</span>
+                      {slot.timeRange}
+                    </li>
+                  ))}
+                  {pendingSchedules.map((slot, index) => (
+                    <li
+                      key={`pending-${slot.dateLabel}-${slot.timeRange}-${index}`}
+                      className="text-[14px] font-medium leading-snug text-soft-black"
+                    >
+                      <span className="text-muted">
+                        {existingSchedules.length + index + 1}.{" "}
+                      </span>
+                      {slot.dateLabel}
+                      <span className="mx-1 text-muted">·</span>
+                      {slot.timeRange}
+                      <span className="ml-1 text-[12px] font-semibold text-primary">
+                        (추가 예정)
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <p className="text-[13px] font-medium text-muted">
+                아직 일정이 없어요.
+              </p>
+            )}
+          </div>
 
           <AppLink
             href={
@@ -502,9 +518,7 @@ export function HostAddPage() {
             className="block rounded-[1.25rem] bg-white/80 px-4 py-3.5 text-center shadow-[0_4px_14px_rgba(255,90,31,0.06)] transition-transform active:scale-[0.99]"
           >
             <span className="text-sm font-bold text-primary">
-              {timeCount > 0 || meetingPlace
-                ? "일정 · 장소 수정하기"
-                : "일정 추가하기"}
+              {timeCount > 0 ? "일정 · 장소 수정하기" : "일정 추가하기"}
             </span>
           </AppLink>
         </div>

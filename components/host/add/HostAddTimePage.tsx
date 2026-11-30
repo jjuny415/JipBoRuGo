@@ -25,7 +25,7 @@ import {
 import { popButton } from "@/lib/pop-ui";
 
 const HOUR_VALUES = Array.from({ length: 12 }, (_, i) => i + 1); // 1~12
-const MINUTE_VALUES = Array.from({ length: 60 }, (_, i) => i); // 0~59
+const MINUTE_VALUES = [0, 10, 20, 30, 40, 50];
 
 type Period = "AM" | "PM";
 
@@ -38,10 +38,16 @@ function to12Hour(hour24: number) {
   return hour24 % 12 === 0 ? 12 : hour24 % 12;
 }
 
+/** 10분 단위로 맞춤 */
+function snapMinute(minute: number) {
+  const snapped = Math.round(minute / 10) * 10;
+  return snapped >= 60 ? 50 : snapped;
+}
+
 function addOneHour(hour: number, minute: number) {
-  const total = hour * 60 + minute + 60;
+  const total = hour * 60 + snapMinute(minute) + 60;
   if (total >= 24 * 60) {
-    return { hour: 23, minute: 59 };
+    return { hour: 23, minute: 50 };
   }
   return { hour: Math.floor(total / 60), minute: total % 60 };
 }
@@ -60,6 +66,7 @@ export function HostAddTimePage() {
     addSchedulesToProperty,
     getPropertyById,
     updateDraftGuideField,
+    updateRegistrationDraft,
   } = useApplication();
 
   const [startHour, setStartHour] = useState(11);
@@ -70,6 +77,12 @@ export function HostAddTimePage() {
   const [selectedDate, setSelectedDate] = useState(() => startOfToday());
   const [viewYear, setViewYear] = useState(() => new Date().getFullYear());
   const [viewMonth, setViewMonth] = useState(() => new Date().getMonth());
+  /** 시작 시간으로 방금 만든 카드 — 다시 고르면 이 카드만 갈아끼운다 */
+  const lastAutoKeyRef = useRef<string | null>(null);
+  const autoAddTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const skipFirstAutoRef = useRef(true);
+  const draftSlotsRef = useRef(registrationDraft.pendingSchedules);
+  draftSlotsRef.current = registrationDraft.pendingSchedules;
 
   useEffect(() => {
     const current = registrationDraft.guideDetail.meetingPlace;
@@ -121,20 +134,108 @@ export function HostAddTimePage() {
   };
 
   const setActiveMinute = (next: number) => {
+    const minute = snapMinute(next);
     if (isStart) {
-      const end = addOneHour(startHour, next);
-      setStartMinute(next);
+      const end = addOneHour(startHour, minute);
+      setStartMinute(minute);
       setEndHour(end.hour);
       setEndMinute(end.minute);
       return;
     }
-    setEndMinute(next);
+    setEndMinute(minute);
   };
 
   const handleHour12Change = (hour12: number) =>
     setActiveHour(to24Hour(hour12, activePeriod));
   const handlePeriodChange = (period: Period) =>
     setActiveHour(to24Hour(activeHour12, period));
+
+  const buildSlot = (
+    startH: number,
+    startM: number,
+    endH: number,
+    endM: number,
+  ) => {
+    const dateLabel = formatTourDateLabel(selectedDate);
+    return {
+      dateLabel,
+      timeRange: formatTimeRange(startH, startM, endH, endM),
+      startHour: startH,
+      startMinute: startM,
+      endHour: endH,
+      endMinute: endM,
+      capacity: 5,
+    };
+  };
+
+  /** 시작 시간 기준 — 종료 +1시간 카드. 같은 날 직전에 만든 카드는 교체 */
+  const commitStartTimeCard = (
+    startH: number,
+    startM: number,
+  ) => {
+    const end = addOneHour(startH, startM);
+    setEndHour(end.hour);
+    setEndMinute(end.minute);
+
+    const slot = buildSlot(startH, startM, end.hour, end.minute);
+    const key = `${slot.dateLabel}|${slot.timeRange}`;
+    if (lastAutoKeyRef.current === key) return;
+
+    if (isExistingProperty && propertyId) {
+      const result = addSchedulesToProperty(propertyId, [slot]);
+      if (!result.success) {
+        if (result.message && !result.message.includes("겹쳐")) {
+          alert(result.message);
+        }
+        return;
+      }
+      lastAutoKeyRef.current = key;
+      return;
+    }
+
+    const currentSlots = draftSlotsRef.current;
+    const withoutPrev = lastAutoKeyRef.current
+      ? currentSlots.filter(
+          (s) => `${s.dateLabel}|${s.timeRange}` !== lastAutoKeyRef.current,
+        )
+      : currentSlots;
+
+    const overlap = withoutPrev.some(
+      (existing) =>
+        existing.dateLabel === slot.dateLabel &&
+        !(
+          existing.endHour * 60 + existing.endMinute <=
+            slot.startHour * 60 + slot.startMinute ||
+          slot.endHour * 60 + slot.endMinute <=
+            existing.startHour * 60 + existing.startMinute
+        ),
+    );
+    if (overlap) {
+      alert("시간이 겹쳐요. 다른 시간으로 골라 주세요!");
+      return;
+    }
+
+    updateRegistrationDraft({ pendingSchedules: [...withoutPrev, slot] });
+    lastAutoKeyRef.current = key;
+  };
+
+  // 시작 시간을 고르면(스크롤이 멈춘 뒤) 종료 +1시간 카드 자동 생성
+  useEffect(() => {
+    if (isExistingProperty) return;
+    if (editingTarget !== "start") return;
+    if (skipFirstAutoRef.current) {
+      skipFirstAutoRef.current = false;
+      return;
+    }
+    if (autoAddTimerRef.current) clearTimeout(autoAddTimerRef.current);
+    autoAddTimerRef.current = setTimeout(() => {
+      commitStartTimeCard(startHour, startMinute);
+    }, 450);
+    return () => {
+      if (autoAddTimerRef.current) clearTimeout(autoAddTimerRef.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 시작 시각·날짜가 바뀔 때만
+  }, [startHour, startMinute, selectedDate, editingTarget, isExistingProperty]);
 
   const handleAddTime = () => {
     const startTotal = startHour * 60 + startMinute;
@@ -144,16 +245,7 @@ export function HostAddTimePage() {
       return;
     }
 
-    const dateLabel = formatTourDateLabel(selectedDate);
-    const slot = {
-      dateLabel,
-      timeRange: formatTimeRange(startHour, startMinute, endHour, endMinute),
-      startHour,
-      startMinute,
-      endHour,
-      endMinute,
-      capacity: 5,
-    };
+    const slot = buildSlot(startHour, startMinute, endHour, endMinute);
 
     if (isExistingProperty && propertyId) {
       const result = addSchedulesToProperty(propertyId, [slot]);
@@ -166,7 +258,9 @@ export function HostAddTimePage() {
     const result = addDraftTimeSlot(slot);
     if (!result.success) {
       alert(result.message);
+      return;
     }
+    lastAutoKeyRef.current = `${slot.dateLabel}|${slot.timeRange}`;
   };
 
   const handleRegister = () => {
@@ -260,20 +354,28 @@ export function HostAddTimePage() {
         <TimeWheel
           key={`${editingTarget}-minute`}
           values={MINUTE_VALUES}
-          selected={activeMinute}
+          selected={snapMinute(activeMinute)}
           onChange={setActiveMinute}
           pad
         />
       </div>
 
-      <motion.button
-        type="button"
-        whileTap={{ scale: 0.98 }}
-        onClick={handleAddTime}
-        className={`mb-6 w-full py-3 text-sm ${hostSecondaryBtn}`}
-      >
-        시간 추가하기
-      </motion.button>
+      {editingTarget === "end" || isExistingProperty ? (
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.98 }}
+          onClick={handleAddTime}
+          className={`mb-6 w-full py-3 text-sm ${hostSecondaryBtn}`}
+        >
+          {editingTarget === "end"
+            ? "이 시간으로 카드 만들기"
+            : "시간 추가하기"}
+        </motion.button>
+      ) : (
+        <p className="mb-6 text-center text-[12px] font-medium text-muted">
+          시작 시간을 고르면 1시간짜리 일정 카드가 생겨요
+        </p>
+      )}
 
       <AnimatePresence initial={false}>
         {displaySlots.length > 0 ? (
@@ -404,8 +506,8 @@ function TimeWheel({
         style={{ scrollPaddingTop: padPx, scrollPaddingBottom: padPx }}
       >
         <div style={{ height: padPx }} />
-        {values.map((value) => {
-          const distance = Math.abs(value - selected);
+        {values.map((value, index) => {
+          const distance = Math.abs(index - selectedIndex);
           const tone =
             distance === 0
               ? "text-primary font-bold"
