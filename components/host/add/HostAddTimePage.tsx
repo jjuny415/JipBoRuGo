@@ -64,6 +64,7 @@ export function HostAddTimePage() {
     addDraftTimeSlot,
     removeDraftTimeSlot,
     addSchedulesToProperty,
+    deleteTourSchedule,
     getPropertyById,
     updateDraftGuideField,
     updateRegistrationDraft,
@@ -95,26 +96,56 @@ export function HostAddTimePage() {
 
   const existingProperty = propertyId ? getPropertyById(propertyId) : undefined;
   const draftSlots = registrationDraft.pendingSchedules;
-  const existingSlotViews = (existingProperty?.schedules ?? []).map((slot) => ({
+  type DisplaySlot =
+    | {
+        kind: "existing";
+        dateLabel: string;
+        timeRange: string;
+        scheduleId: string;
+        propertyId: string;
+      }
+    | {
+        kind: "draft";
+        dateLabel: string;
+        timeRange: string;
+        draftIndex: number;
+      };
+
+  const existingSlotViews: DisplaySlot[] = (
+    existingProperty?.schedules ?? []
+  ).map((slot) => ({
+    kind: "existing" as const,
     dateLabel: slot.dateLabel,
     timeRange: slot.timeRange,
-    removable: false as const,
+    scheduleId: slot.id,
+    propertyId: existingProperty!.id,
   }));
-  const draftSlotViews = draftSlots.map((slot, draftIndex) => ({
+  const draftSlotViews: DisplaySlot[] = draftSlots.map((slot, draftIndex) => ({
+    kind: "draft" as const,
     dateLabel: slot.dateLabel,
     timeRange: slot.timeRange,
-    removable: true as const,
     draftIndex,
   }));
-  const displaySlots = isExistingProperty
-    ? (existingProperty?.schedules ?? []).map((slot) => ({
-        dateLabel: slot.dateLabel,
-        timeRange: slot.timeRange,
-        removable: false as const,
-      }))
+  const displaySlots: DisplaySlot[] = isExistingProperty
+    ? existingSlotViews
     : fromEdit
       ? [...existingSlotViews, ...draftSlotViews]
       : draftSlotViews;
+
+  const handleRemoveSlot = (slot: DisplaySlot) => {
+    if (slot.kind === "draft") {
+      const key = `${slot.dateLabel}|${slot.timeRange}`;
+      if (lastAutoKeyRef.current === key) lastAutoKeyRef.current = null;
+      removeDraftTimeSlot(slot.draftIndex);
+      return;
+    }
+    const key = `${slot.dateLabel}|${slot.timeRange}`;
+    if (lastAutoKeyRef.current === key) lastAutoKeyRef.current = null;
+    const result = deleteTourSchedule(slot.propertyId, slot.scheduleId);
+    if (!result.success) {
+      alert(result.message ?? "이 시간은 지금 지울 수 없어요.");
+    }
+  };
 
   const isStart = editingTarget === "start";
   const activeHour = isStart ? startHour : endHour;
@@ -395,15 +426,13 @@ export function HostAddTimePage() {
               >
                 <p>{slot.dateLabel}</p>
                 <p>{slot.timeRange}</p>
-                {slot.removable ? (
-                  <button
-                    type="button"
-                    onClick={() => removeDraftTimeSlot(slot.draftIndex)}
-                    className="mt-1 text-gray-600 underline"
-                  >
-                    삭제
-                  </button>
-                ) : null}
+                <button
+                  type="button"
+                  onClick={() => handleRemoveSlot(slot)}
+                  className="mt-1 text-gray-600 underline"
+                >
+                  삭제
+                </button>
               </motion.li>
             ))}
           </motion.ul>

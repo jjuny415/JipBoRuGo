@@ -12,9 +12,11 @@ export function GreetingSection() {
       <p className="mb-1 text-[12px] font-semibold tracking-wide text-primary">
         hello, {displayName}
       </p>
-      <h2 className="font-display text-[1.65rem] leading-snug text-soft-black">
-        이런 동네,{" "}
-        <span className="brand-underline text-primary">한 번 가실래요?</span>
+      <h2 className="font-display text-[1.35rem] leading-snug text-soft-black">
+        부동산 거래 없이, 정당한 집구경.{" "}
+        <span className="brand-underline text-primary">
+          내가 살고 싶은 그 단지, 지금 보러 가세요!
+        </span>
       </h2>
     </section>
   );

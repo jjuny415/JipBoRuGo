@@ -36,11 +36,7 @@ import { loadLocalUserState, patchLocalUserState } from "@/lib/local-user-state"
 import { registeredToGuestSchedules, schedulesOverlap } from "@/lib/host-utils";
 import { pickTeamId } from "@/lib/team-colors";
 import { isValidUserKey } from "@/lib/auth-user-key";
-import {
-  canDeleteTourCard,
-  isTourCreator,
-  syncExpiredTourSchedules,
-} from "@/lib/tour-card";
+import { isTourCreator, syncExpiredTourSchedules } from "@/lib/tour-card";
 import { loadApartmentCoverMap } from "@/lib/apartment-photos-store";
 import { TOUR_IMAGE_PLACEHOLDER } from "@/lib/tour-image";
 import { BLANK_PROFILE } from "@/types/application";
@@ -490,10 +486,14 @@ export function ApplicationProvider({ children }: { children: React.ReactNode })
       if (!property || !schedule) {
         return { success: false, message: "이미 사라진 투어예요." };
       }
-      if (!canDeleteTourCard(property, schedule, authUser)) {
+      if (!isTourCreator(property, authUser)) {
+        return { success: false, message: "내가 연 투어만 지울 수 있어요." };
+      }
+      // 신청이 들어온 일정만 막음 — 예전에 만든·지난 일정도 투어 만들기에서 지울 수 있게
+      if (schedule.enrolledCount > 0) {
         return {
           success: false,
-          message: "신청이 들어온 투어는 지울 수 없어요.",
+          message: "신청이 들어온 시간은 지울 수 없어요.",
         };
       }
       const isLast = property.schedules.length === 1;

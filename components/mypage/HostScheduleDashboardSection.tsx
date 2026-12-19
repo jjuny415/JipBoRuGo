@@ -72,8 +72,7 @@ function HostDashboardDayCard({
             propertyId: item.propertyId,
             scheduleId: item.scheduleId,
           });
-          const canDelete =
-            item.tourCardPhase === "has_applicants" && item.enrolledCount === 0;
+          const canDelete = item.enrolledCount === 0;
 
           return (
             <li

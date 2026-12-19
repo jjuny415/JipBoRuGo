@@ -94,7 +94,7 @@ function GuestTourFeedCard({
           }
           className={`w-full py-3.5 text-[15px] ${popButton}`}
         >
-          동네 주민과 투어 가기
+          구경갈 수 있는 투어가 있어요!
         </button>
       </div>
     </article>
