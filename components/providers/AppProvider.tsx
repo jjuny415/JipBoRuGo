@@ -279,7 +279,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const completeOnboarding = useCallback(
     (info: UserInfo) => {
       saveProfilePatch({ userInfo: info });
-      trackEvent("onboarding_complete", { name: info.name }, APP_MODE);
+      trackEvent("onboarding_complete", {}, APP_MODE);
     },
     [saveProfilePatch],
   );

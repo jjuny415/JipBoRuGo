@@ -107,10 +107,16 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // events — 기록은 Admin API(Admin SDK), 조회는 운영자만
+    // events — 로그인 유저가 자기 행동만 추가(수정·삭제 불가), 조회는 운영자만
     match /events/{eventId} {
       allow read: if isAdmin();
-      allow write: if false;
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly(['name', 'userId', 'props', 'mode', 'path', 'createdAt'])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 64
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
     }
 
     match /{document=**} {

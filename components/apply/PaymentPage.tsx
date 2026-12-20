@@ -2,7 +2,7 @@
 
 // Page: Layout-5.2 (Payment)
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { AppShell } from "@/components/layout/AppShell";
@@ -15,14 +15,22 @@ import {
   TOUR_FEE_AMOUNT,
   TOUR_OPEN_EVENT_DISCOUNT,
 } from "@/lib/constants";
+import { trackEvent } from "@/lib/analytics";
 import { popBadge, popCard, popSectionTitle } from "@/lib/pop-ui";
 
 export function PaymentPage() {
   const router = useRouter();
-  const { completePayment } = useApplication();
+  const { completePayment, selectedScheduleId } = useApplication();
   const [participants, setParticipants] = useState(1);
   const [slideProgress, setSlideProgress] = useState(0);
   const [isPaying, setIsPaying] = useState(false);
+  const viewTracked = useRef(false);
+
+  useEffect(() => {
+    if (viewTracked.current || !selectedScheduleId) return;
+    viewTracked.current = true;
+    trackEvent("payment_view", { scheduleId: selectedScheduleId });
+  }, [selectedScheduleId]);
 
   const feeTotal = TOUR_FEE_AMOUNT * participants;
   const discount = TOUR_OPEN_EVENT_DISCOUNT * participants;
@@ -34,6 +42,11 @@ export function PaymentPage() {
     setSlideProgress(value);
     if (value >= 100 && !isPaying) {
       setIsPaying(true);
+      trackEvent("payment_slide", {
+        scheduleId: selectedScheduleId,
+        participants,
+        amount: totalCharge,
+      });
       const result = await completePayment();
       if (!result.success) {
         alert(result.message ?? "티켓을 받지 못했어요. 잠시 후 다시 밀어 주세요.");

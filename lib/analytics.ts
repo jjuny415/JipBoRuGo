@@ -1,8 +1,26 @@
-// 핵심 4기능 밖 — 분석 수집은 끔. 호출부는 컴파일만 유지.
+// 행동 기록 — Firestore `events`에 남긴다. 조회는 운영자만(firestore.rules).
+// 기록 실패는 화면 흐름에 영향 주지 않게 조용히 넘긴다.
+
+import { addDoc, collection, serverTimestamp } from "firebase/firestore";
+import { auth, db } from "@/lib/firebase";
+
 export function trackEvent(
-  _name: string,
-  _props?: Record<string, unknown>,
-  _mode?: string,
+  name: string,
+  props?: Record<string, unknown>,
+  mode?: string,
 ): void {
-  // no-op
+  if (typeof window === "undefined") return;
+  const userId = auth.currentUser?.uid;
+  if (!userId) return;
+
+  void addDoc(collection(db, "events"), {
+    name,
+    userId,
+    props: JSON.parse(JSON.stringify(props ?? {})),
+    mode: mode ?? "guest",
+    path: window.location.pathname,
+    createdAt: serverTimestamp(),
+  }).catch((error) => {
+    console.warn("기록 실패:", error);
+  });
 }
