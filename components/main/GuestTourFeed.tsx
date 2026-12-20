@@ -124,7 +124,7 @@ export function GuestTourFeed({ properties: tours }: GuestTourFeedProps) {
       className="flex min-h-0 flex-1 flex-col"
       aria-label="Layout-3.2 동네 투어 피드"
     >
-      <ul className="-mr-2 flex h-full snap-y snap-mandatory flex-col gap-4 overflow-y-auto overscroll-contain pr-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <ul className="-mr-2 flex h-full snap-y snap-mandatory flex-col gap-4 overflow-y-auto pr-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {properties.map((property, index) => (
           <li
             key={property.id}

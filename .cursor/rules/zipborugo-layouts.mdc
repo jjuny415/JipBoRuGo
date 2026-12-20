@@ -22,7 +22,7 @@ alwaysApply: true
 |--------|------|---------------|
 | 1 | `/` (게이트) | OnboardingForm — 최초 정보 입력(전화, 이름은 로그인에서 prefill) |
 | 2 | `/login` (게이트) | LoginPage — 간편 로그인(구글/카카오/네이버) |
-| 3 | `/` | MainPage |
+| 3 | `/` | MainPage — 첫 장 GreetingSection(로고·인사말만), 아래로 넘기면 헤더(투어 만들기)+리스트 |
 | 3.1 | `/` | PropertyList — 빈 리스트(경험 투어 안내) |
 | 3.2 | `/` | GuestTourFeed — 세로 스냅 단지 카드 피드(다음 단지 힌트, 한 칸씩 넘김) + CTA「동네 주민과 투어 가기」 |
 | 4 | `/detail` | DetailPage, TourExperienceHero, TourScheduleCard |

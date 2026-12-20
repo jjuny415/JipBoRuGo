@@ -31,7 +31,7 @@ export interface LayoutEntry {
 export const LAYOUT_REGISTRY: readonly LayoutEntry[] = [
   { id: "1", label: "Onboarding 정보 입력", route: "/", component: "OnboardingForm" },
   { id: "2", label: "로그인 (간편 로그인)", route: "/login", component: "LoginPage" },
-  { id: "3", label: "메인 (단지 구경)", route: "/", component: "MainPage" },
+  { id: "3", label: "메인 (첫 장 로고·인사말 → 아래로 넘기면 투어 리스트)", route: "/", component: "MainPage" },
   { id: "3.1", label: "메인 빈 리스트", route: "/", component: "PropertyList" },
   { id: "3.2", label: "메인 동네 투어 피드", route: "/", component: "GuestTourFeed" },
   { id: "4", label: "단지·투어 상세", route: "/detail", component: "DetailPage" },
