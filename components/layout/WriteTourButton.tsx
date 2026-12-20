@@ -26,7 +26,7 @@ export function WriteTourButton() {
         }
         resetRegistrationDraft();
       }}
-      className={`px-4 py-2 text-[12px] ${popButton}`}
+      className={`shrink-0 whitespace-nowrap px-3 py-2 text-[12px] ${popButton}`}
       aria-label="동네 투어 만들기 (글쓰기)"
     >
       투어 만들기
