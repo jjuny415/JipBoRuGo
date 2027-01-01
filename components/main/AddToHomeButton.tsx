@@ -13,9 +13,19 @@ import {
   type InstallEnvironment,
 } from "@/lib/install-prompt";
 
-type Guide = "ios" | "in-app-ios" | "other" | null;
+type Guide = "kakao" | "in-app-android" | "ios" | "in-app-ios" | "other" | null;
+
+const OPEN_BROWSER_STEPS = {
+  title: "브라우저에서 한 번만 더 눌러 주세요",
+  steps: [
+    "앱 안에서는 아이콘 추가가 막혀 있어요. 아래 버튼을 누르면 브라우저로 열려요",
+    "열린 화면에서 「바탕 화면에 아이콘 추가」를 한 번 더 누르면 끝!",
+  ],
+};
 
 const GUIDE_STEPS: Record<Exclude<Guide, null>, { title: string; steps: string[] }> = {
+  kakao: OPEN_BROWSER_STEPS,
+  "in-app-android": OPEN_BROWSER_STEPS,
   ios: {
     title: "두 번만 누르면 끝!",
     steps: [
@@ -53,19 +63,16 @@ export function AddToHomeButton() {
 
   const handleClick = async () => {
     trackEvent("add_to_home_click", { env, canPrompt: canPromptInstall() });
-    if (env === "kakao" || env === "in-app-android") {
-      openInExternalBrowser(env);
-      return;
-    }
     if (canPromptInstall()) {
       const accepted = await promptInstall();
       trackEvent("add_to_home_result", { accepted });
       return;
     }
-    setGuide(env === "ios" || env === "in-app-ios" ? env : "other");
+    setGuide(env);
   };
 
   const content = guide ? GUIDE_STEPS[guide] : null;
+  const opensBrowser = guide === "kakao" || guide === "in-app-android";
 
   return (
     <>
@@ -101,10 +108,16 @@ export function AddToHomeButton() {
             </ol>
             <button
               type="button"
-              onClick={() => setGuide(null)}
+              onClick={() => {
+                if (opensBrowser) {
+                  openInExternalBrowser(guide);
+                  return;
+                }
+                setGuide(null);
+              }}
               className="mt-6 w-full rounded-full bg-primary py-3 text-sm font-bold text-white"
             >
-              알겠어요
+              {opensBrowser ? "브라우저로 열기" : "알겠어요"}
             </button>
           </div>
         </div>
