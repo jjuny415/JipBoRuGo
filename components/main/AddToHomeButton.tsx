@@ -72,9 +72,8 @@ export function AddToHomeButton() {
       <button
         type="button"
         onClick={() => void handleClick()}
-        className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-white/80 px-4 py-2 text-[12px] font-bold text-primary shadow-[0_4px_14px_rgba(255,90,31,0.08)] active:scale-[0.98]"
+        className="font-display inline-flex items-center rounded-full bg-primary px-5 py-2 text-[14px] text-white shadow-[0_6px_16px_rgba(255,90,31,0.28)] active:scale-[0.98]"
       >
-        <span aria-hidden>📲</span>
         바탕 화면에 아이콘 추가
       </button>
 
