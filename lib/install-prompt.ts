@@ -64,9 +64,16 @@ export function detectInstallEnvironment(): InstallEnvironment {
   return isIos ? "ios" : "other";
 }
 
-/** 카톡·인앱 브라우저에서 기본 브라우저로 다시 연다 */
-export function openInExternalBrowser(env: "kakao" | "in-app-android"): void {
-  const url = window.location.href;
+export function isAndroid(): boolean {
+  return /Android/i.test(navigator.userAgent);
+}
+
+/** 카톡·인앱 브라우저에서 기본 브라우저로 연다 (path를 주면 그 화면으로) */
+export function openInExternalBrowser(
+  env: "kakao" | "in-app-android",
+  path?: string,
+): void {
+  const url = path ? `${window.location.origin}${path}` : window.location.href;
   if (env === "kakao") {
     window.location.href = `kakaotalk://web/openExternal?url=${encodeURIComponent(url)}`;
     return;

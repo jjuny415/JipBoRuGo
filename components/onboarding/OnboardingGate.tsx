@@ -21,7 +21,8 @@ export function OnboardingGate({ children }: { children: React.ReactNode }) {
   // 인증 콜백·약관 문서는 게이트를 통과 (온보딩 중에도 약관을 읽을 수 있게)
   const isAuthCallback = pathname?.startsWith("/auth/") ?? false;
   const isLegalDoc = pathname?.startsWith("/legal/") ?? false;
-  if (isAuthCallback || isLegalDoc) {
+  const isInstallPage = pathname === "/install";
+  if (isAuthCallback || isLegalDoc || isInstallPage) {
     return <>{children}</>;
   }
 

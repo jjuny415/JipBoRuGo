@@ -25,6 +25,7 @@ alwaysApply: true
 | 3 | `/` | MainPage — 첫 장 GreetingSection(로고·인사말, 맨 아래 AddToHomeButton「바탕 화면에 아이콘 추가」), 아래로 넘기면 헤더(투어 만들기)+리스트 |
 | 3.1 | `/` | PropertyList — 빈 리스트(경험 투어 안내) |
 | 3.2 | `/` | GuestTourFeed — 세로 스냅 단지 카드 피드(다음 단지 힌트, 한 칸씩 넘김) + CTA「동네 주민과 투어 가기」 |
+| 3.3 | `/install` (게이트 통과) | InstallPage — 홈 화면 아이콘 설치. 카톡·인앱에서 버튼 → 외부 브라우저로 이 화면 직행 → 안드로이드 설치 버튼 / 아이폰 공유 안내 |
 | 4 | `/detail` | DetailPage, TourExperienceHero, TourScheduleCard |
 | 4.1 | `/mypage?view=schedule` | ScheduleDashboardSection (신청한 투어) |
 | 4.2 | `/mypage/tour` | TourScheduleDetailPage (개설·신청 공존 일정 디테일) |
@@ -40,7 +41,7 @@ alwaysApply: true
 
 ## 플로우 규칙
 
-- **2 → 1 (Auth Gate)**: 미로그인 → LoginPage / 로그인+미온보딩 → OnboardingForm / 완료 → 메인. `/auth/*`는 게이트 통과
+- **2 → 1 (Auth Gate)**: 미로그인 → LoginPage / 로그인+미온보딩 → OnboardingForm / 완료 → 메인. `/auth/*`·`/legal/*`·`/install`은 게이트 통과
 - **구경**: 3.2 피드 → 4 상세
 - **지원**: 4 → 5.2 → 4.1 → 4.2
 - **코스 열기**: 6.3 → 7.1.1 → 7.1.2 → 등록 → 7.2 → 7.4 (확정은 4.2)

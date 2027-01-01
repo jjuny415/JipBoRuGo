@@ -45,6 +45,8 @@ export const ROUTES = {
   hostScheduleConfirm: "/host/schedule/confirm",
   legalTerms: "/legal/terms",
   legalPrivacy: "/legal/privacy",
+  /** 홈 화면 아이콘 설치 — 로그인 없이 열림 (카톡에서 브라우저로 넘어온 직후) */
+  install: "/install",
 } as const;
 
 export const DEFAULT_HOST_NAME = "동네 선배";

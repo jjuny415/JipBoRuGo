@@ -34,6 +34,7 @@ export const LAYOUT_REGISTRY: readonly LayoutEntry[] = [
   { id: "3", label: "메인 (첫 장 로고·인사말·아이콘 추가 버튼 → 아래로 넘기면 투어 리스트)", route: "/", component: "MainPage" },
   { id: "3.1", label: "메인 빈 리스트", route: "/", component: "PropertyList" },
   { id: "3.2", label: "메인 동네 투어 피드", route: "/", component: "GuestTourFeed" },
+  { id: "3.3", label: "홈 화면 아이콘 설치 (로그인 없이)", route: "/install", component: "InstallPage" },
   { id: "4", label: "단지·투어 상세", route: "/detail", component: "DetailPage" },
   {
     id: "4.1",
