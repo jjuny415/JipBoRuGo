@@ -41,6 +41,7 @@ import type { AppMode, UserInfo } from "@/types/user";
 import type { AuthUser } from "@/types/auth";
 import type { HostGuideTemplates } from "@/types/host-property";
 import { trackEvent } from "@/lib/analytics";
+import "@/lib/install-prompt";
 
 /** 앱은 단일 모드 — 분석 이벤트 태깅 호환용 고정값 */
 const APP_MODE: AppMode = "guest";

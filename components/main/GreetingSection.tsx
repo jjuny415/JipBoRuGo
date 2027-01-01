@@ -3,6 +3,7 @@
 // Page: Layout-3 (메인 첫 장 — 로고·인사말만)
 
 import Image from "next/image";
+import { AddToHomeButton } from "@/components/main/AddToHomeButton";
 import { APP_NAME } from "@/lib/constants";
 
 export function GreetingSection({ onNext }: { onNext: () => void }) {
@@ -30,23 +31,26 @@ export function GreetingSection({ onNext }: { onNext: () => void }) {
         </span>
       </h2>
 
-      <button
-        type="button"
-        onClick={onNext}
-        className="absolute bottom-6 left-1/2 -translate-x-1/2 animate-bounce p-2 text-primary/70"
-        aria-label="아래로 내려 투어 보기"
-      >
-        <svg viewBox="0 0 24 24" className="h-7 w-7" aria-hidden>
-          <path
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="m6 9 6 6 6-6"
-          />
-        </svg>
-      </button>
+      <div className="absolute inset-x-0 bottom-4 flex flex-col items-center gap-3">
+        <button
+          type="button"
+          onClick={onNext}
+          className="animate-bounce p-2 text-primary/70"
+          aria-label="아래로 내려 투어 보기"
+        >
+          <svg viewBox="0 0 24 24" className="h-7 w-7" aria-hidden>
+            <path
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="m6 9 6 6 6-6"
+            />
+          </svg>
+        </button>
+        <AddToHomeButton />
+      </div>
     </section>
   );
 }
